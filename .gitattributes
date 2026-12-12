@@ -1,0 +1,14 @@
+# 文本换行统一，二进制不参与
+* text=auto
+
+*.cs text
+*.csproj text
+*.json text
+*.md text
+*.gitignore text
+
+*.dll binary
+*.pck binary
+*.png binary
+*.jpg binary
+*.zip binary

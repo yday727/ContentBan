@@ -1,0 +1,30 @@
+# Generated output
+bin/
+obj/
+Build/
+.godot/
+*.pck
+*.dll
+*.pdb
+*.log
+
+# Godot editor artifacts (this mod is a plain DLL, no PCK)
+*.uid
+.gdignore
+
+# Local caches and temporary files
+.work/
+.preview/
+.backup/
+.idea/
+.vs/
+*.tmp
+*.bak
+*.orig
+__pycache__/
+
+# Development notes kept locally only (contain machine paths and test logs)
+PROJECT.md
+测试记录/
+任务记录/
+决策记录/

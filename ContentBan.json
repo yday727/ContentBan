@@ -1,0 +1,14 @@
+﻿{
+    "id":  "ContentBan",
+    "name":  "ContentBan 内容禁用",
+    "author":  "yday72__7",
+    "description":  "在选人界面增加内容禁用页面，可禁用指定角色；被禁角色的卡牌不会出现在商店、卡牌奖励、事件与遗物效果中。后续可能将扩展到卡牌、遗物、药水、事件、遭遇与怪物。多人模式下仅房主可设置。\n\nAdds a content-ban page to the character select screen. The host can ban any character, including modded ones; banned characters cannot be selected or rolled at random, and their cards no longer appear in shops, card rewards, events, or relic and potion effects. Multiplayer: only the host can set bans, other players see the host's list read-only. Later versions will probably extend banning to cards, relics, potions, events, encounters and monsters.",
+    "version":  "1.0.0",
+    "min_game_version":  "0.111.1",
+    "has_pck":  false,
+    "has_dll":  true,
+    "dependencies":  [
+
+                     ],
+    "affects_gameplay":  true
+}
