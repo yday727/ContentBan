@@ -52,10 +52,10 @@ public static class PoolPageUi
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             // 不写「牌不会再出现」：卡牌是否屏蔽由页面内的开关决定，这句在建按钮时就固定下来，
             // 写了会在开关关闭后变成错的描述。
-            TooltipText = L.T("禁用指定角色（含模组角色）；可在此页选择是否同时屏蔽其卡牌",
-                "Ban specific characters (including modded ones); choose on this page whether to hide their cards too",
-                "指定キャラクターを禁止します（MOD 含む）。この画面でカードも非表示にするか選べます",
-                "지정 캐릭터(MOD 포함)를 금지합니다. 이 화면에서 카드도 숨길지 선택할 수 있습니다"),
+            TooltipText = L.T("禁用指定角色；可在此页选择是否同时屏蔽其卡牌",
+                "Ban specific characters; choose on this page whether to hide their cards too",
+                "指定キャラクターを禁止します。この画面でカードも非表示にするか選べます",
+                "지정 캐릭터를 금지합니다. 이 화면에서 카드도 숨길지 선택할 수 있습니다"),
         };
 
         button.AddThemeFontSizeOverride("font_size", 20);
