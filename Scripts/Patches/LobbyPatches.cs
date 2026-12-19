@@ -232,8 +232,14 @@ internal static class GenerateRoomsPatch
         }
 
         var chosen = rooms.Ancient;
-        if (chosen == null || !BanFilter.IsAncientBanned(chosen))
+        if (chosen == null)
         {
+            return;
+        }
+
+        if (!BanFilter.IsAncientBanned(chosen))
+        {
+            Entry.Logger.Info($"[Rooms] Act {act.Id.Entry}: ancient {chosen.Id.Entry} allowed.");
             return;
         }
 

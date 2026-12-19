@@ -247,7 +247,7 @@ public static class PoolPageUi
         FillParent(center);
         root.AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(1240f, 670f) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(1240f, 750f) };
         panel.AddThemeStyleboxOverride("panel", MakeBox(PanelBg, PanelBorder, 2, 12));
         center.AddChild(panel);
 
@@ -350,20 +350,35 @@ public static class PoolPageUi
 
         var scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0f, 400f),
+            CustomMinimumSize = new Vector2(0f, 410f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            // 横向不滚动也不显示滚动条；5 列固定宽度已经保证不会超宽。
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            // 纵向仅在模组角色/先古多到超出可视区时才出现。
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
         };
         right.AddChild(scroll);
+
+        // ScrollContainer 会把直接子节点撑满宽度；外面套一层 HBox 居中，
+        // 这样列数不足 5 个（或窗口更宽）时网格仍然居中而不是贴左。
+        var scrollContent = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        scroll.AddChild(scrollContent);
+
+        var gridRow = new HBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            Alignment = BoxContainer.AlignmentMode.Center,
+        };
+        scrollContent.AddChild(gridRow);
 
         var grid = new GridContainer
         {
             Columns = 5,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
-        scroll.AddChild(grid);
+        gridRow.AddChild(grid);
 
         var footer = new HBoxContainer();
         footer.AddThemeConstantOverride("separation", 12);
@@ -591,40 +606,34 @@ public static class PoolPageUi
         bool isOwner,
         Label status)
     {
-        var tile = new PanelContainer { CustomMinimumSize = new Vector2(196f, 216f) };
+        var title = SafeTitle(character);
+        var tile = new PanelContainer { CustomMinimumSize = new Vector2(168f, 200f) };
         tile.AddThemeStyleboxOverride("panel", MakeBox(TileBg, TileBorder, 1, 8));
 
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 4);
         tile.AddChild(column);
 
-        var icon = new Button
-        {
-            CustomMinimumSize = new Vector2(160f, 140f),
-            ExpandIcon = true,
-            Disabled = !isOwner,
-            MouseDefaultCursorShape = isOwner ? Control.CursorShape.PointingHand : Control.CursorShape.Arrow,
-            TooltipText = SafeTitle(character),
-        };
-        icon.AddThemeStyleboxOverride("normal", MakeBox(new Color("0b0a08"), new Color("2a251c"), 1, 6));
-        icon.AddThemeStyleboxOverride("hover", MakeBox(new Color("171310"), new Color("c8a24a"), 1, 6));
-        icon.AddThemeStyleboxOverride("pressed", MakeBox(new Color("0b0a08"), new Color("e0bb61"), 2, 6));
-
+        Texture2D? texture = null;
         try
         {
-            icon.Icon = character.CharacterSelectIcon;
+            texture = character.CharacterSelectIcon;
         }
         catch (Exception ex)
         {
             Entry.Logger.Info($"[PoolPageUi] Failed to load character icon {character.Id.Entry}: {ex.Message}");
         }
 
+        var icon = MakeIconButton(texture, isOwner, title, new Vector2(152f, 124f));
         column.AddChild(icon);
 
         var name = new Label
         {
-            Text = SafeTitle(character),
+            Text = title,
             HorizontalAlignment = HorizontalAlignment.Center,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         name.AddThemeFontSizeOverride("font_size", 18);
         name.AddThemeColorOverride("font_color", new Color("e8dcc0"));
@@ -669,40 +678,33 @@ public static class PoolPageUi
     {
         var title = SafeAncientTitle(ancient);
 
-        var tile = new PanelContainer { CustomMinimumSize = new Vector2(196f, 216f) };
+        var tile = new PanelContainer { CustomMinimumSize = new Vector2(168f, 200f) };
         tile.AddThemeStyleboxOverride("panel", MakeBox(TileBg, TileBorder, 1, 8));
 
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 4);
         tile.AddChild(column);
 
-        var icon = new Button
-        {
-            CustomMinimumSize = new Vector2(160f, 140f),
-            ExpandIcon = true,
-            Disabled = !isOwner,
-            MouseDefaultCursorShape = isOwner ? Control.CursorShape.PointingHand : Control.CursorShape.Arrow,
-            TooltipText = title,
-        };
-        icon.AddThemeStyleboxOverride("normal", MakeBox(new Color("0b0a08"), new Color("2a251c"), 1, 6));
-        icon.AddThemeStyleboxOverride("hover", MakeBox(new Color("171310"), new Color("c8a24a"), 1, 6));
-        icon.AddThemeStyleboxOverride("pressed", MakeBox(new Color("0b0a08"), new Color("e0bb61"), 2, 6));
-
+        Texture2D? texture = null;
         try
         {
-            icon.Icon = ancient.MapIcon;
+            texture = ancient.MapIcon;
         }
         catch (Exception ex)
         {
             Entry.Logger.Info($"[PoolPageUi] Failed to load ancient icon {ancient.Id.Entry}: {ex.Message}");
         }
 
+        var icon = MakeIconButton(texture, isOwner, title, new Vector2(152f, 124f));
         column.AddChild(icon);
 
         var name = new Label
         {
             Text = title,
             HorizontalAlignment = HorizontalAlignment.Center,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         name.AddThemeFontSizeOverride("font_size", 18);
         name.AddThemeColorOverride("font_color", new Color("e8dcc0"));
@@ -881,6 +883,47 @@ public static class PoolPageUi
         {
             return ancient.Id.Entry;
         }
+    }
+
+    /// <summary>
+    /// 生成图标按钮：图像放在按钮内部的 TextureRect 里做 KeepAspectCentered，
+    /// 不依赖 Button 自带的图标排版（默认贴左，竖版头像会明显偏在一边）。
+    /// </summary>
+    private static Button MakeIconButton(Texture2D? texture, bool isOwner, string tooltip, Vector2 size)
+    {
+        var button = new Button
+        {
+            CustomMinimumSize = size,
+            Disabled = !isOwner,
+            MouseDefaultCursorShape = isOwner ? Control.CursorShape.PointingHand : Control.CursorShape.Arrow,
+            TooltipText = tooltip,
+        };
+        button.AddThemeStyleboxOverride("normal", MakeBox(new Color("0b0a08"), new Color("2a251c"), 1, 6));
+        button.AddThemeStyleboxOverride("hover", MakeBox(new Color("171310"), new Color("c8a24a"), 1, 6));
+        button.AddThemeStyleboxOverride("pressed", MakeBox(new Color("0b0a08"), new Color("e0bb61"), 2, 6));
+
+        if (texture != null)
+        {
+            var image = new TextureRect
+            {
+                Texture = texture,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                // 鼠标事件穿透给按钮，点击仍然触发 Pressed。
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            image.AnchorLeft = 0f;
+            image.AnchorTop = 0f;
+            image.AnchorRight = 1f;
+            image.AnchorBottom = 1f;
+            image.OffsetLeft = 2f;
+            image.OffsetTop = 2f;
+            image.OffsetRight = -2f;
+            image.OffsetBottom = -2f;
+            button.AddChild(image);
+        }
+
+        return button;
     }
 
     private static Button MakeTabButton(string text)
