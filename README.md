@@ -1,16 +1,28 @@
 # ContentBan 内容禁用
 
-给《杀戮尖塔 2》（Slay the Spire 2）的角色选择界面加一个「内容禁用」页面：房主可以禁用一名或多名角色，被禁角色不能被选中，随机角色也不会落到它身上，它的卡牌不再出现在商店、卡牌奖励、事件与遗物/药水效果里。
+给《杀戮尖塔 2》（Slay the Spire 2）的角色选择界面加一个「禁用池」页面：房主可以禁用一名或多名角色与先古之民，被禁角色不能被选中，随机角色也不会落到它身上，它的卡牌不再出现在商店、卡牌奖励、事件与遗物/药水效果里；被禁先古之民不会再出现在对应幕。
 
 - 模组类型：纯 C# 模组（只有 DLL，无 PCK，不需要前置框架）
 - 支持游戏版本：`0.111.1` / `0.114.0` / `0.115.0`
 - 依赖：无
+
+## 更新记录
+
+### v1.1.0（2026-12-19）
+
+- 新增「先古之民」禁用：原「角色池」改为「禁用池」，顶部为「角色 / 先古之民」页签，左侧为分组筛选（角色：全部 / 原版 / Mod；先古：全部 / 第1幕 / 第2幕 / 第3幕 / 其他）。
+- 先古按幕保底：每一幕的专属先古至少保留 1 名可用；共享先古（如达弗）可单独禁用，不计入任何一幕的保底名额，归入「其他」；模组追加的先古与第4幕及以后的先古自动归入对应幕或「其他」，同样按所在幕保底。
+- 先古被禁时自动替换：该幕随机到被禁先古时，从该幕剩余可用先古中按「种子 + 被禁先古 + 幕」确定性选一位替换，同一局联机两端结果一致。
+- 名单同步协议升级到 v3，同步与确认报文包含先古名单；存档新增 `ancients` 字段，读档时会裁剪违反每幕保底的手改存档。
+- 界面与文案：禁用池卡片收窄、头像居中、左对齐、去除滚动条并收紧面板宽度；精简先古相关提示；顶栏禁用名单不再提示已不存在的角色/先古。
 
 ## 功能
 
 | 功能 | 说明 |
 |---|---|
 | 禁选角色 | 选人界面里被禁角色按钮变红、带锁图标、不可点击；当前选中的角色被禁时自动切到首个可用角色 |
+| 禁选先古之民 | 禁用池「先古之民」页签按幕禁用；每一幕至少保留 1 名专属先古可用，共享先古（如达弗）可单独禁用且不计入保底；模组追加先古自动按所属幕分组 |
+| 先古替换 | 该幕随机到被禁先古时，从同幕可用先古中按种子确定性替换，单机与联机两端一致 |
 | 随机角色 | 随机/轮换角色落到被禁角色时，按 `(角色ID, 玩家ID)` 确定性替换为可用角色，主机与客户端结果一致 |
 | 局内屏蔽卡牌 | 开关控制：开启后被禁角色的卡牌不再进入卡池；关闭则只禁选角色，奖励池与跨角色效果回到原版 |
 | 跨角色取牌 | 万花筒、海玻璃、色彩哲学家不会拿到被禁角色的牌池或选项 |
@@ -29,7 +41,7 @@ Steam 版游戏目录通常是 `...\steamapps\common\Slay the Spire 2`。仓库�
 
 ## 使用
 
-- 在角色选择界面点顶部的「内容禁用」按钮打开页面，点角色卡片切换禁用状态。
+- 在角色选择界面点顶部的「禁用池」按钮打开页面；顶部切换「角色 / 先古之民」页签，点卡片切换禁用状态。
 - 页面内的「局内屏蔽被禁角色的卡牌」开关决定是否同时过滤卡牌与跨角色效果。
 - 单人随时可改；多人只有房主能改，客户端看到的是房主的名单。
 
@@ -66,19 +78,19 @@ dotnet build ContentBan.csproj -c Release -p:Sts2DataDir="<含 sts2.dll 的目�
 
 ## 兼容性
 
-| 游戏版本 | 状态 |
-|---|---|
+| 游戏版本 | 状态        |
+|---|-----------|
 | 0.111.1 | 编译通过，实机验证通过 |
 | 0.114.0 | 编译通过，实机验证通过 |
-| 0.115.0 | 编译通过，源码级核对通过，实机验证进行中 |
+| 0.115.0 | 编译通过，实机验证通过 |
 
 同一份源码按不同版本的参照程序集分别编译。补丁挂点凡是两版签名不同的，一律在运行时按参数/名称定位，不会因版本差异静默失效。
 
 ## 已知限制
 
-- 当前只开放「角色」类别。卡牌、遗物、药水、事件、遭遇的过滤层已接好，但还没有对应页面；怪物类别仅有枚举值。
+- 当前只开放「角色」与「先古之民」类别。卡牌、遗物、药水、事件、遭遇的过滤层已接好，但还没有对应页面；怪物类别仅有枚举值。
 - Blitz 模式使用独立的选人界面，那里没有禁用入口，也不拦截选人；卡池过滤与随机替换仍然生效。
-- 每日挑战、Boss 与先古事件不应用禁用。
+- 每日挑战与 Boss 不应用禁用；先古之民按幕禁用，每幕至少保留 1 名可用先古。
 - 被禁角色如果没安装，卡池无法推导，过滤会跳过。
 - 色彩哲学家只支持内置职业池，模组角色不会成为它的选项；可用内置职业过少时该事件不出现，避免 0 选项的死界面。
 - 读档不回溯已经生成的事件/遭遇列表。
@@ -116,7 +128,17 @@ Scripts/Localization/    中/日/韩/英文案
 
 ## English
 
-ContentBan adds a ban page to the character select screen. The host can ban any character: banned characters cannot be picked or rolled at random, and their cards no longer show up in shops, card rewards, events, or relic and potion effects. In multiplayer only the host can edit the list; other players see it read-only.
+ContentBan adds a ban page to the character select screen. The host can ban characters and ancients: banned characters cannot be picked or rolled at random, and their cards no longer show up in shops, card rewards, events, or relic and potion effects; banned ancients no longer appear in their acts. In multiplayer only the host can edit the list; other players see it read-only.
+
+## Changelog
+
+### v1.1.0 (2026-12-19)
+
+- Ancient banning: the pool page is now a "Ban Pool" with Characters / Ancients tabs and left-side groups (characters: All / Vanilla / Mod; ancients: All / Act 1 / Act 2 / Act 3 / Other).
+- Per-act floor: every act keeps at least 1 available act-specific ancient. Shared ancients (e.g. Darv) can be banned individually without counting toward any act's floor and are grouped under Other; modded or act-4+ ancients are grouped by their act (or Other) and still keep their own act's floor.
+- Banned ancient replacement: if an act rolls a banned ancient, it is swapped for a deterministic choice among that act's remaining allowed ancients based on run seed + banned ancient + act, so both ends agree in multiplayer.
+- Ban-list sync protocol bumped to v3 (characters + ancients); saves add an `ancients` field and enforce per-act floors on load.
+- UI: narrower cards, centered icons, left-aligned grid, no scrollbars, tighter panel; shorter ancient hints; the top-bar list no longer reports missing entries.
 
 **Install:** put `ContentBan.dll` and `ContentBan.json` into `<game dir>\mods\ContentBan\` and enable the mod in game.
 
@@ -124,7 +146,7 @@ ContentBan adds a ban page to the character select screen. The host can ban any 
 
 **Supported game versions:** 0.111.1, 0.114.0, 0.115.0. Multiplayer requires the same mod version on both ends; bans only take effect once the host and every connected client agree on the same list.
 
-**Limitations:** only the character category has a UI so far; cards, relics, potions, events and encounters are wired up but hidden. Daily runs, bosses and ancient events are never affected. The Blitz character screen has no ban entry point.
+**Limitations:** only the character and ancient categories have a UI so far; cards, relics, potions, events and encounters are wired up but hidden. Daily runs and bosses are never affected; ancients are banned per act with at least 1 available ancient kept per act. The Blitz character screen has no ban entry point.
 
 **Roadmap:** UI pages for cards (grouped by character pool and rarity, with search), relics and potions, and events and encounters (keeping enough events per act and at least one elite encounter); monster banning.
 
