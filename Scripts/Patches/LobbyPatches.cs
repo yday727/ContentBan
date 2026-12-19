@@ -258,7 +258,17 @@ internal static class GenerateRoomsPatch
             return;
         }
 
-        var replacement = BanFilter.PickReplacementAncient(chosen.Id.Entry, act.Id.Entry, candidates);
+        string seed = string.Empty;
+        try
+        {
+            seed = RunManager.Instance?.DebugOnlyGetState()?.Rng.StringSeed ?? string.Empty;
+        }
+        catch
+        {
+            // 取不到种子时退回仅按先古/幕哈希，仍然保持两端一致。
+        }
+
+        var replacement = BanFilter.PickReplacementAncient(chosen.Id.Entry, act.Id.Entry, seed, candidates);
         if (replacement == null)
         {
             return;

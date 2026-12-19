@@ -126,14 +126,18 @@ public static class BanFilter
     /// 被禁先古的确定性替代：只依赖「被选中的先古 ID + 幕 ID」，
     /// 房主与客户端在同一份名单下必然算出同一个结果，不会额外推进 rand。
     /// </summary>
-    public static AncientEventModel? PickReplacementAncient(string bannedEntry, string actEntry, IReadOnlyList<AncientEventModel> candidates)
+    /// <summary>
+    /// 先古被禁时的替换：按「种子 + 被禁先古 ID + 幕 ID」算稳定哈希选一位候选。
+    /// 同一局两端结果一致（联机同步），不同种子会换到不同先古。
+    /// </summary>
+    public static AncientEventModel? PickReplacementAncient(string bannedEntry, string actEntry, string seed, IReadOnlyList<AncientEventModel> candidates)
     {
         if (candidates.Count == 0)
         {
             return null;
         }
 
-        var hash = StableHash($"{bannedEntry}|{actEntry}");
+        var hash = StableHash($"{seed}|{bannedEntry}|{actEntry}");
         return candidates[(int)(hash % (uint)candidates.Count)];
     }
 
