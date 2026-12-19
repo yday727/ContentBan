@@ -360,25 +360,15 @@ public static class PoolPageUi
         };
         right.AddChild(scroll);
 
-        // ScrollContainer 会把直接子节点撑满宽度；外面套一层 HBox 居中，
-        // 这样列数不足 5 个（或窗口更宽）时网格仍然居中而不是贴左。
-        var scrollContent = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        scroll.AddChild(scrollContent);
-
-        var gridRow = new HBoxContainer
-        {
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            Alignment = BoxContainer.AlignmentMode.Center,
-        };
-        scrollContent.AddChild(gridRow);
-
+        // 网格始终从左侧开始排列，不随列数居中。
         var grid = new GridContainer
         {
             Columns = 5,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
         };
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
-        gridRow.AddChild(grid);
+        scroll.AddChild(grid);
 
         var footer = new HBoxContainer();
         footer.AddThemeConstantOverride("separation", 12);
