@@ -26,7 +26,7 @@ namespace ContentBan.Net;
 public static class BanSync
 {
     /// <summary>报文协议版本。两端 ContentBan 版本不一致时用来拒绝解析，避免把旧报文读成新结构。</summary>
-    private const int ProtocolVersion = 2;
+    private const int ProtocolVersion = 3;
 
     /// <summary>客户端请求快照的最大次数（首次 + 重试）。</summary>
     private const int MaxRequestAttempts = 8;
@@ -158,9 +158,10 @@ public static class BanSync
             Send(service, BuildSnapshot());
 
             var pending = RunScope.CountPendingPeers(service);
+            var snapshot = BuildSnapshot();
             Entry.Logger.Info(
-                $"[BanSync] Host broadcast the ban list (fingerprint={Fingerprint(BanState.GetBanned(BanCategory.Character))})," +
-                $" waiting for {pending} client(s) to confirm.");
+                $"[BanSync] Host broadcast the ban list ({snapshot.characters.Count} character(s), {snapshot.ancients.Count} ancient(s)," +
+                $" fingerprint={SnapshotFingerprint(snapshot)}), waiting for {pending} client(s) to confirm.");
         }
     }
 
@@ -454,8 +455,18 @@ public static class BanSync
             events = BanState.GetBanned(BanCategory.Event).ToList(),
             encounters = BanState.GetBanned(BanCategory.Encounter).ToList(),
             monsters = BanState.GetBanned(BanCategory.Monster).ToList(),
+            ancients = BanState.GetBanned(BanCategory.Ancient).ToList(),
         };
     }
+
+    /// <summary>
+    /// 整份名单的指纹：角色与先古分别加前缀后一起折成短哈希。
+    /// 两端日志一致，说明双方应用的是同一份名单。
+    /// </summary>
+    private static string SnapshotFingerprint(BanListSyncMessage message)
+        => Fingerprint(
+            (message.characters ?? []).Select(static e => "c:" + e)
+            .Concat((message.ancients ?? []).Select(static e => "a:" + e)));
 
     private static void Apply(BanListSyncMessage message, INetGameService service, ulong senderId)
     {
@@ -476,12 +487,13 @@ public static class BanSync
             [BanCategory.Event] = message.events ?? [],
             [BanCategory.Encounter] = message.encounters ?? [],
             [BanCategory.Monster] = message.monsters ?? [],
+            [BanCategory.Ancient] = message.ancients ?? [],
         };
 
         // 进镜像态：内存换成房主的名单，但绝不写盘；退出联机时由 RestoreLocal 恢复。
         BanState.ApplyRemote(snapshot, message.filterCards);
 
-        var fingerprint = Fingerprint(snapshot[BanCategory.Character]);
+        var fingerprint = SnapshotFingerprint(message);
 
         // 先把 ACK 发出去、再标记就绪：房主收到 ACK 后才开始过滤，让客户端的生效时间
         // 落在房主之后，把"一端过滤、一端不过滤"的窗口压到最小。
@@ -499,7 +511,7 @@ public static class BanSync
 
         Entry.Logger.Info(
             $"[BanSync] Received host ban list: {snapshot[BanCategory.Character].Count} character(s)," +
-            $" card filter={message.filterCards}, fingerprint={fingerprint}.");
+            $" {snapshot[BanCategory.Ancient].Count} ancient(s), card filter={message.filterCards}, fingerprint={fingerprint}.");
     }
 
     /// <summary>客户端回一个 ACK，让房主知道"这份名单我已经应用了"。</summary>
@@ -541,7 +553,7 @@ public static class BanSync
             return;
         }
 
-        var local = Fingerprint(BuildSnapshot().characters);
+        var local = SnapshotFingerprint(BuildSnapshot());
         if (!string.Equals(message.fingerprint, local, StringComparison.Ordinal))
         {
             Entry.Logger.Error(

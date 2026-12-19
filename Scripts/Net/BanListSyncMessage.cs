@@ -27,6 +27,7 @@ public struct BanListSyncMessage : INetMessage, IPacketSerializable
     public List<string> events;
     public List<string> encounters;
     public List<string> monsters;
+    public List<string> ancients;
 
     public bool ShouldBroadcast => false;
 
@@ -47,6 +48,7 @@ public struct BanListSyncMessage : INetMessage, IPacketSerializable
         WriteStrings(writer, events);
         WriteStrings(writer, encounters);
         WriteStrings(writer, monsters);
+        WriteStrings(writer, ancients);
     }
 
     public void Deserialize(PacketReader reader)
@@ -60,6 +62,7 @@ public struct BanListSyncMessage : INetMessage, IPacketSerializable
         events = ReadStrings(reader);
         encounters = ReadStrings(reader);
         monsters = ReadStrings(reader);
+        ancients = ReadStrings(reader);
     }
 
     private static void WriteStrings(PacketWriter writer, List<string>? values)

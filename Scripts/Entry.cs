@@ -26,7 +26,7 @@ public static class Entry
         {
             BanState.Load();
             ApplyPatches();
-            Logger.Info($"[{ModId}] Initialized; {BanState.Count(BanCategory.Character)} character(s) banned locally.");
+            Logger.Info($"[{ModId}] Initialized; {BanState.Count(BanCategory.Character)} character(s) and {BanState.Count(BanCategory.Ancient)} ancient(s) banned locally.");
         }
         catch (Exception ex)
         {

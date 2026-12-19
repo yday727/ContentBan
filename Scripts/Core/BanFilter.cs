@@ -115,6 +115,28 @@ public static class BanFilter
         return hash;
     }
 
+    // ------------------------------------------------------------ 先古之民
+
+    public static bool IsAncientBanned(AncientEventModel? ancient)
+        => ancient != null
+           && RunScope.IsAuthorityReady
+           && BanState.IsBanned(BanCategory.Ancient, ancient.Id.Entry);
+
+    /// <summary>
+    /// 被禁先古的确定性替代：只依赖「被选中的先古 ID + 幕 ID」，
+    /// 房主与客户端在同一份名单下必然算出同一个结果，不会额外推进 rand。
+    /// </summary>
+    public static AncientEventModel? PickReplacementAncient(string bannedEntry, string actEntry, IReadOnlyList<AncientEventModel> candidates)
+    {
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        var hash = StableHash($"{bannedEntry}|{actEntry}");
+        return candidates[(int)(hash % (uint)candidates.Count)];
+    }
+
     // ------------------------------------------------------------ 卡牌
 
     public static bool IsCardBanned(CardModel? card)

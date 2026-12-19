@@ -10,10 +10,13 @@ using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
 namespace ContentBan.UI;
 
 /// <summary>
-/// 选人界面上的"角色池"入口与禁用页面，全部用代码构建，不依赖额外场景/资源（本模组是纯 DLL）。
+/// 选人界面上的"禁用池"入口与禁用页面（角色 / 先古之民两个页签），全部用代码构建，
+/// 不依赖额外场景/资源（本模组是纯 DLL）。
 ///
 /// 角色列表直接取界面上的 <see cref="NCharacterSelectButton"/>：
 /// 这样无论原版角色还是 RitsuLib 等框架注册的模组角色，只要出现在选人栏里就一定在名单上。
+/// 先古之民列表从当前 ModelDb 动态读取（见 <see cref="AncientCatalog"/>），
+/// 模组往任意一幕追加的先古（含第 4 幕）也会自动列出。
 /// </summary>
 public static class PoolPageUi
 {
@@ -28,12 +31,27 @@ public static class PoolPageUi
     // 与读档时的下限裁剪共用同一个常量，避免界面能点、读档又裁掉的矛盾。
     private const int MinEnabledCharacters = BanState.MinEnabledCharacters;
 
+    private enum Tab
+    {
+        Characters,
+        Ancients,
+    }
+
+    private enum CharacterGroup
+    {
+        All,
+        Vanilla,
+        Mod,
+    }
+
     private static readonly Color PanelBg = new("16130f");
     private static readonly Color PanelBorder = new("c8a24a");
     private static readonly Color TileBg = new("100e0b");
     private static readonly Color TileBorder = new("3a332a");
     private static readonly Color Danger = new("e06c5a");
     private static readonly Color Muted = new("a89a80");
+    private static readonly Color SelectedBg = new("3a2f1a");
+    private static readonly Color SelectedText = new("ffe9b0");
 
     // ------------------------------------------------------------------ 入口按钮
 
@@ -47,15 +65,15 @@ public static class PoolPageUi
         var button = new Button
         {
             Name = EntryButtonName,
-            Text = L.T("角色池", "Character Pool", "キャラクタープール", "캐릭터 풀"),
+            Text = L.T("禁用池", "Ban Pool", "禁止プール", "금지 풀"),
             FocusMode = Control.FocusModeEnum.All,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             // 不写「牌不会再出现」：卡牌是否屏蔽由页面内的开关决定，这句在建按钮时就固定下来，
             // 写了会在开关关闭后变成错的描述。
-            TooltipText = L.T("禁用指定角色；可在此页选择是否同时屏蔽其卡牌",
-                "Ban specific characters; choose on this page whether to hide their cards too",
-                "指定キャラクターを禁止します。この画面でカードも非表示にするか選べます",
-                "지정 캐릭터를 금지합니다. 이 화면에서 카드도 숨길지 선택할 수 있습니다"),
+            TooltipText = L.T("禁用角色与先古之民；可在此页选择是否同时屏蔽被禁角色的卡牌",
+                "Ban characters and ancients; choose on this page whether to hide banned characters' cards too",
+                "キャラクターと先古の民を禁止します。この画面で禁止キャラのカードも非表示にするか選べます",
+                "캐릭터와 선고의 민을 금지합니다. 이 화면에서 금지 캐릭터의 카드도 숨길지 선택할 수 있습니다"),
         };
 
         button.AddThemeFontSizeOverride("font_size", 20);
@@ -79,7 +97,7 @@ public static class PoolPageUi
 
         button.Pressed += () =>
         {
-            Entry.Logger.Info("[PoolPageUi] Character pool button pressed.");
+            Entry.Logger.Info("[PoolPageUi] Ban pool button pressed.");
             Open(screen);
         };
         screen.AddChildSafely(button);
@@ -194,13 +212,13 @@ public static class PoolPageUi
         }
         catch (Exception ex)
         {
-            Entry.Logger.Error($"[PoolPageUi] Failed to open the character pool page: {ex}");
+            Entry.Logger.Error($"[PoolPageUi] Failed to open the ban pool page: {ex}");
         }
     }
 
     private static void OpenCore(NCharacterSelectScreen screen)
     {
-        // 同一时间只保留一个角色池页面。
+        // 同一时间只保留一个禁用池页面。
         foreach (var child in screen.GetChildren())
         {
             if (child is Control control && control.Name == ModalName)
@@ -211,6 +229,8 @@ public static class PoolPageUi
 
         var isOwner = IsOwner(screen);
         var characters = GetCharacters(screen);
+        BanState.TryEnforceAncientFloor();
+        var ancients = AncientCatalog.GetAncients();
 
         var root = new Control { Name = ModalName, MouseFilter = Control.MouseFilterEnum.Stop };
         FillParent(root);
@@ -227,7 +247,7 @@ public static class PoolPageUi
         FillParent(center);
         root.AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(1080f, 640f) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(1240f, 670f) };
         panel.AddThemeStyleboxOverride("panel", MakeBox(PanelBg, PanelBorder, 2, 12));
         center.AddChild(panel);
 
@@ -239,17 +259,30 @@ public static class PoolPageUi
         panel.AddChild(margin);
 
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 12);
+        column.AddThemeConstantOverride("separation", 10);
         margin.AddChild(column);
 
         var title = new Label
         {
-            Text = L.T("角色池", "Character Pool", "キャラクタープール", "캐릭터 풀"),
+            Text = L.T("禁用池", "Ban Pool", "禁止プール", "금지 풀"),
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         title.AddThemeFontSizeOverride("font_size", 34);
         title.AddThemeColorOverride("font_color", new Color("f0e2c0"));
         column.AddChild(title);
+
+        var currentTab = Tab.Characters;
+        var charGroup = CharacterGroup.All;
+        AncientGroup? ancientGroup = null;
+
+        var tabRow = new HBoxContainer();
+        tabRow.AddThemeConstantOverride("separation", 10);
+        column.AddChild(tabRow);
+
+        var charTab = MakeTabButton(L.T("角色", "Characters", "キャラクター", "캐릭터"));
+        var ancientTab = MakeTabButton(L.T("先古之民", "Ancients", "先古の民", "선고의 민"));
+        tabRow.AddChild(charTab);
+        tabRow.AddChild(ancientTab);
 
         var hint = new Label
         {
@@ -260,7 +293,7 @@ public static class PoolPageUi
         hint.AddThemeColorOverride("font_color", Muted);
         column.AddChild(hint);
 
-        // 状态提示先建出来，底部的开关处理器要立刻能写它。
+        // 状态提示先建出来，后面的开关处理器要立刻能写它。
         var status = new Label
         {
             Text = string.Empty,
@@ -269,6 +302,18 @@ public static class PoolPageUi
         };
         status.AddThemeFontSizeOverride("font_size", 17);
         status.AddThemeColorOverride("font_color", Danger);
+
+        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 16);
+        column.AddChild(body);
+
+        var sidebar = new VBoxContainer { CustomMinimumSize = new Vector2(150f, 0f) };
+        sidebar.AddThemeConstantOverride("separation", 8);
+        body.AddChild(sidebar);
+
+        var right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        right.AddThemeConstantOverride("separation", 8);
+        body.AddChild(right);
 
         // 是否在局内屏蔽被禁角色的卡牌。关闭后只禁选角色，卡牌照常出现在奖励/商店/跨角色效果里。
         var toggle = new CheckBox
@@ -281,7 +326,7 @@ public static class PoolPageUi
         };
         toggle.AddThemeFontSizeOverride("font_size", 19);
         toggle.AddThemeColorOverride("font_color", new Color("e8dcc0"));
-        column.AddChild(toggle);
+        right.AddChild(toggle);
 
         toggle.Toggled += pressed =>
         {
@@ -305,11 +350,11 @@ public static class PoolPageUi
 
         var scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0f, 420f),
+            CustomMinimumSize = new Vector2(0f, 400f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
         };
-        column.AddChild(scroll);
+        right.AddChild(scroll);
 
         var grid = new GridContainer
         {
@@ -335,15 +380,73 @@ public static class PoolPageUi
         footer.AddChild(close);
 
         var refreshers = new List<Action>();
+        var characterTiles = new List<(Control Tile, bool IsVanilla, Action Refresh)>();
+        var ancientTiles = new List<(Control Tile, AncientGroup Group, Action Refresh)>();
+
+        // 左侧分组按钮：角色页用前 3 个（全部/原版/Mod），先古页用 5 个（全部/第1幕/第2幕/第3幕/其他）。
+        var groupButtons = new List<Button>();
+        for (var i = 0; i < 5; i++)
+        {
+            var index = i;
+            var groupButton = new Button
+            {
+                CustomMinimumSize = new Vector2(150f, 42f),
+                FocusMode = Control.FocusModeEnum.All,
+                MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+                Alignment = HorizontalAlignment.Left,
+            };
+            groupButton.AddThemeFontSizeOverride("font_size", 19);
+            groupButton.Pressed += () =>
+            {
+                if (currentTab == Tab.Characters)
+                {
+                    charGroup = (CharacterGroup)index;
+                }
+                else
+                {
+                    ancientGroup = index == 0 ? null : (AncientGroup?)(index - 1);
+                }
+
+                RefreshView();
+            };
+            sidebar.AddChild(groupButton);
+            groupButtons.Add(groupButton);
+        }
+
+        foreach (var character in characters)
+        {
+            var (tile, refresh) = BuildTile(screen, character, isOwner, status);
+            grid.AddChild(tile);
+            var isVanilla = IsVanillaCharacter(character);
+            characterTiles.Add((tile, isVanilla, refresh));
+            refreshers.Add(refresh);
+        }
+
+        foreach (var info in ancients)
+        {
+            var (tile, refresh) = BuildAncientTile(screen, info.Ancient, isOwner, status);
+            grid.AddChild(tile);
+            ancientTiles.Add((tile, info.Group, refresh));
+            refreshers.Add(refresh);
+        }
 
         void UpdateHint()
         {
             if (!isOwner)
             {
-                hint.Text = L.T("仅房主可以修改角色池，这里显示房主当前的设置。",
-                    "Only the host can edit the pool. This shows the host's current settings.",
-                    "キャラクタープールを変更できるのはホストのみです。ここにはホストの現在の設定が表示されます。",
-                    "호스트만 캐릭터 풀을 수정할 수 있습니다. 여기에는 호스트의 현재 설정이 표시됩니다.");
+                hint.Text = L.T("仅房主可以修改禁用池，这里显示房主当前的设置。",
+                    "Only the host can edit the ban pool. This shows the host's current settings.",
+                    "禁止プールを変更できるのはホストのみです。ここにはホストの現在の設定が表示されます。",
+                    "호스트만 금지 풀을 수정할 수 있습니다. 여기에는 호스트의 현재 설정이 표시됩니다.");
+                return;
+            }
+
+            if (currentTab == Tab.Ancients)
+            {
+                hint.Text = L.T("点击先古之民图标切换禁用状态。每一幕至少要保留 1 名可用先古之民（达弗等共享先古不计入）；每日挑战不应用禁用。",
+                    "Click an ancient to toggle. Every act must keep at least 1 available ancient (shared ones like Darv do not count). Daily runs ignore bans.",
+                    "先古の民アイコンをクリックして禁止を切り替えます。各幕には利用可能な先古の民が最低 1 名必要です（ダーヴなど共有の先古は含みません）。デイリーチャレンジでは適用されません。",
+                    "선고의 민 아이콘을 클릭해 금지를 전환합니다. 각 막에는 사용 가능한 선고의 민이 최소 1명 남아야 합니다(다르브 등 공유 선고는 제외). 일일 도전에는 적용되지 않습니다.");
                 return;
             }
 
@@ -358,16 +461,73 @@ public static class PoolPageUi
                     $"캐릭터 아이콘을 클릭해 금지를 전환합니다. 현재 '카드 숨기기'가 꺼져 있습니다. 이 캐릭터들은 선택할 수 없지만 카드는 나옵니다. 최소 {MinEnabledCharacters}명의 캐릭터를 활성 상태로 유지해야 합니다.");
         }
 
-        foreach (var character in characters)
+        void RefreshSidebar()
         {
-            var (tile, refresh) = BuildTile(screen, character, isOwner, status);
-            grid.AddChild(tile);
-            refreshers.Add(refresh);
+            var charTab = currentTab == Tab.Characters;
+            var labels = charTab
+                ? new[]
+                {
+                    L.T("全部", "All", "すべて", "전체"),
+                    L.T("原版", "Vanilla", "オリジナル", "오리지널"),
+                    "Mod",
+                }
+                : new[]
+                {
+                    L.T("全部", "All", "すべて", "전체"),
+                    L.T("第1幕", "Act 1", "第1幕", "1막"),
+                    L.T("第2幕", "Act 2", "第2幕", "2막"),
+                    L.T("第3幕", "Act 3", "第3幕", "3막"),
+                    L.T("其他", "Other", "その他", "기타"),
+                };
+
+            for (var i = 0; i < groupButtons.Count; i++)
+            {
+                var button = groupButtons[i];
+                button.Visible = i < labels.Length;
+                if (!button.Visible)
+                {
+                    continue;
+                }
+
+                button.Text = labels[i];
+                var selected = charTab
+                    ? (int)charGroup == i
+                    : (ancientGroup.HasValue ? (int)ancientGroup.Value + 1 == i : i == 0);
+                ApplySidebarStyle(button, selected);
+            }
+        }
+
+        void RefreshView()
+        {
+            RefreshSidebar();
+            UpdateHint();
+            StyleTab(charTab, currentTab == Tab.Characters);
+            StyleTab(ancientTab, currentTab == Tab.Ancients);
+            toggle.Visible = currentTab == Tab.Characters;
+
+            foreach (var item in characterTiles)
+            {
+                var inTab = currentTab == Tab.Characters;
+                var inGroup = charGroup switch
+                {
+                    CharacterGroup.Vanilla => item.IsVanilla,
+                    CharacterGroup.Mod => !item.IsVanilla,
+                    _ => true,
+                };
+                item.Tile.Visible = inTab && inGroup;
+            }
+
+            foreach (var item in ancientTiles)
+            {
+                var inTab = currentTab == Tab.Ancients;
+                var inGroup = !ancientGroup.HasValue || item.Group == ancientGroup.Value;
+                item.Tile.Visible = inTab && inGroup;
+            }
         }
 
         void RefreshAll()
         {
-            UpdateHint();
+            RefreshView();
             foreach (var refresh in refreshers)
             {
                 refresh();
@@ -379,6 +539,28 @@ public static class PoolPageUi
                 toggle.SetPressedNoSignal(BanState.FilterCharacterCards);
             }
         }
+
+        charTab.Pressed += () =>
+        {
+            if (currentTab == Tab.Characters)
+            {
+                return;
+            }
+
+            currentTab = Tab.Characters;
+            RefreshView();
+        };
+
+        ancientTab.Pressed += () =>
+        {
+            if (currentTab == Tab.Ancients)
+            {
+                return;
+            }
+
+            currentTab = Tab.Ancients;
+            RefreshView();
+        };
 
         RefreshAll();
 
@@ -399,7 +581,8 @@ public static class PoolPageUi
         root.ZIndex = 1000;
         screen.AddChildSafely(root);
         close.GrabFocus();
-        Entry.Logger.Info($"[PoolPageUi] Character pool page opened: {characters.Count} character(s), owner={isOwner}.");
+        Entry.Logger.Info(
+            $"[PoolPageUi] Ban pool page opened: {characters.Count} character(s), {ancients.Count} ancient(s), owner={isOwner}.");
     }
 
     private static (Control Tile, Action Refresh) BuildTile(
@@ -478,6 +661,84 @@ public static class PoolPageUi
         return (tile, Refresh);
     }
 
+    private static (Control Tile, Action Refresh) BuildAncientTile(
+        NCharacterSelectScreen screen,
+        AncientEventModel ancient,
+        bool isOwner,
+        Label status)
+    {
+        var title = SafeAncientTitle(ancient);
+
+        var tile = new PanelContainer { CustomMinimumSize = new Vector2(196f, 216f) };
+        tile.AddThemeStyleboxOverride("panel", MakeBox(TileBg, TileBorder, 1, 8));
+
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 4);
+        tile.AddChild(column);
+
+        var icon = new Button
+        {
+            CustomMinimumSize = new Vector2(160f, 140f),
+            ExpandIcon = true,
+            Disabled = !isOwner,
+            MouseDefaultCursorShape = isOwner ? Control.CursorShape.PointingHand : Control.CursorShape.Arrow,
+            TooltipText = title,
+        };
+        icon.AddThemeStyleboxOverride("normal", MakeBox(new Color("0b0a08"), new Color("2a251c"), 1, 6));
+        icon.AddThemeStyleboxOverride("hover", MakeBox(new Color("171310"), new Color("c8a24a"), 1, 6));
+        icon.AddThemeStyleboxOverride("pressed", MakeBox(new Color("0b0a08"), new Color("e0bb61"), 2, 6));
+
+        try
+        {
+            icon.Icon = ancient.MapIcon;
+        }
+        catch (Exception ex)
+        {
+            Entry.Logger.Info($"[PoolPageUi] Failed to load ancient icon {ancient.Id.Entry}: {ex.Message}");
+        }
+
+        column.AddChild(icon);
+
+        var name = new Label
+        {
+            Text = title,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        name.AddThemeFontSizeOverride("font_size", 18);
+        name.AddThemeColorOverride("font_color", new Color("e8dcc0"));
+        column.AddChild(name);
+
+        var state = new Label
+        {
+            Text = string.Empty,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        state.AddThemeFontSizeOverride("font_size", 17);
+        state.AddThemeColorOverride("font_color", Danger);
+        column.AddChild(state);
+
+        void Refresh()
+        {
+            var banned = BanState.IsBannedAncient(ancient);
+            state.Text = banned ? L.T("已禁用", "BANNED", "禁止", "금지") : " ";
+            icon.Modulate = banned ? new Color(1f, 0.45f, 0.45f, 0.75f) : Colors.White;
+            tile.Modulate = banned ? new Color(1f, 1f, 1f, 0.85f) : Colors.White;
+        }
+
+        icon.Pressed += () =>
+        {
+            if (!isOwner)
+            {
+                return;
+            }
+
+            ToggleAncient(screen, ancient, title, status);
+        };
+
+        Refresh();
+        return (tile, Refresh);
+    }
+
     private static void Toggle(NCharacterSelectScreen screen, CharacterModel character, Label status)
     {
         var title = SafeTitle(character);
@@ -524,6 +785,43 @@ public static class PoolPageUi
         Entry.Logger.Info($"[Pool] Character {character.Id.Entry} -> {(nowBanned ? "banned" : "allowed")}");
     }
 
+    private static void ToggleAncient(
+        NCharacterSelectScreen screen,
+        AncientEventModel ancient,
+        string title,
+        Label status)
+    {
+        var entry = ancient.Id.Entry;
+        var nowBanned = !BanState.IsBanned(BanCategory.Ancient, entry);
+
+        if (nowBanned && !AncientCatalog.CanBan(entry, BanState.GetBanned(BanCategory.Ancient)))
+        {
+            status.Text = L.T("每一幕至少要保留 1 名可用先古之民（达弗等共享先古不计入）。",
+                "Every act must keep at least 1 available ancient (shared ones like Darv do not count).",
+                "各幕には利用可能な先古の民が最低 1 名必要です（ダーヴなど共有の先古は含みません）。",
+                "각 막에는 사용 가능한 선고의 민이 최소 1명 남아야 합니다(다르브 등 공유 선고는 제외).");
+            return;
+        }
+
+        if (!BanState.SetBanned(BanCategory.Ancient, entry, nowBanned))
+        {
+            return;
+        }
+
+        BanState.Save();
+        BanSync.Broadcast(screen.Lobby);
+
+        status.Text = nowBanned
+            ? L.T($"已禁用先古之民 {title}：对应幕不会再出现这位先古。", $"{title} is banned; that ancient will no longer appear.",
+                $"先古の民 {title} を禁止しました。この先古は出現しなくなります。",
+                $"선고의 민 {title} 금지됨: 해당 선고는 더 이상 나타나지 않습니다.")
+            : L.T($"已解除禁用先古之民 {title}。", $"{title} is enabled again.",
+                $"先古の民 {title} の禁止を解除しました。",
+                $"선고의 민 {title} 금지가 해제되었습니다.");
+
+        Entry.Logger.Info($"[Pool] Ancient {entry} -> {(nowBanned ? "banned" : "allowed")}");
+    }
+
     // ------------------------------------------------------------------ 工具
 
     public static bool IsOwner(NCharacterSelectScreen screen)
@@ -547,6 +845,19 @@ public static class PoolPageUi
             .ToList();
     }
 
+    /// <summary>原版角色都在游戏主程序集 sts2 里，模组角色在各自模组程序集里。</summary>
+    private static bool IsVanillaCharacter(CharacterModel character)
+    {
+        try
+        {
+            return character.GetType().Assembly == typeof(CharacterModel).Assembly;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static string SafeTitle(CharacterModel character)
     {
         try
@@ -557,6 +868,54 @@ public static class PoolPageUi
         {
             return character.Id.Entry;
         }
+    }
+
+    private static string SafeAncientTitle(AncientEventModel ancient)
+    {
+        try
+        {
+            var text = ancient.Title.GetFormattedText();
+            return string.IsNullOrWhiteSpace(text) ? ancient.Id.Entry : text;
+        }
+        catch
+        {
+            return ancient.Id.Entry;
+        }
+    }
+
+    private static Button MakeTabButton(string text)
+    {
+        var button = new Button
+        {
+            Text = text,
+            CustomMinimumSize = new Vector2(150f, 42f),
+            FocusMode = Control.FocusModeEnum.All,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+        };
+        button.AddThemeFontSizeOverride("font_size", 21);
+        return button;
+    }
+
+    private static void StyleTab(Button button, bool selected)
+    {
+        var bg = selected ? SelectedBg : new Color("1b1814");
+        var border = selected ? new Color("e0bb61") : PanelBorder;
+        button.AddThemeColorOverride("font_color", selected ? SelectedText : new Color("d8ccb2"));
+        button.AddThemeStyleboxOverride("normal", MakeBox(bg, border, selected ? 2 : 1, 8));
+        button.AddThemeStyleboxOverride("hover", MakeBox(new Color("2a251c"), new Color("e0bb61"), 2, 8));
+        button.AddThemeStyleboxOverride("pressed", MakeBox(new Color("0f0d0a"), new Color("e0bb61"), 2, 8));
+        button.AddThemeStyleboxOverride("focus", MakeBox(bg, new Color("e0bb61"), 2, 8));
+    }
+
+    private static void ApplySidebarStyle(Button button, bool selected)
+    {
+        var bg = selected ? SelectedBg : new Color("1b1814");
+        var border = selected ? new Color("e0bb61") : TileBorder;
+        button.AddThemeColorOverride("font_color", selected ? SelectedText : new Color("d8ccb2"));
+        button.AddThemeStyleboxOverride("normal", MakeBox(bg, border, selected ? 2 : 1, 6));
+        button.AddThemeStyleboxOverride("hover", MakeBox(new Color("2a251c"), new Color("c8a24a"), 1, 6));
+        button.AddThemeStyleboxOverride("pressed", MakeBox(new Color("0f0d0a"), new Color("e0bb61"), 2, 6));
+        button.AddThemeStyleboxOverride("focus", MakeBox(bg, new Color("e0bb61"), 2, 6));
     }
 
     private static void FillParent(Control control)

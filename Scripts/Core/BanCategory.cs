@@ -1,8 +1,8 @@
 namespace ContentBan.Core;
 
 /// <summary>
-/// 可禁用的内容类别。当前 UI 只开放 Character，其余类别已经接好过滤层，
-/// 后续做对应页面或让其它模组调用 API 即可生效。
+/// 可禁用的内容类别。当前 UI 开放 Character 与 Ancient，
+/// 其余类别已经接好过滤层，后续做对应页面或让其它模组调用 API 即可生效。
 /// </summary>
 public enum BanCategory
 {
@@ -13,6 +13,7 @@ public enum BanCategory
     Event = 4,
     Encounter = 5,
     Monster = 6,
+    Ancient = 7,
 }
 
 public static class BanCategoryNames
@@ -27,6 +28,7 @@ public static class BanCategoryNames
         BanCategory.Event => "events",
         BanCategory.Encounter => "encounters",
         BanCategory.Monster => "monsters",
+        BanCategory.Ancient => "ancients",
         _ => "unknown",
     };
 }

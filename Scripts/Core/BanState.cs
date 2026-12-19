@@ -30,6 +30,9 @@ public static class BanState
     /// <summary>读档时发现角色下限被破坏：等 ModelDb 就绪后再裁，不在这里硬算。</summary>
     private static bool _characterFloorPending;
 
+    /// <summary>读档时发现某一幕的先古被禁光：等 ModelDb 就绪后再裁。</summary>
+    private static bool _ancientFloorPending;
+
     /// <summary>当前内存里的名单是不是「房主镜像」（联机时客户端收到房主名单后的状态）。</summary>
     private static bool _mirrored;
 
@@ -104,6 +107,24 @@ public static class BanState
 
     public static bool IsBannedCharacter(CharacterModel? character)
         => character != null && IsBanned(BanCategory.Character, character.Id.Entry);
+
+    public static bool IsBannedAncient(AncientEventModel? ancient)
+        => ancient != null && IsBanned(BanCategory.Ancient, ancient.Id.Entry);
+
+    /// <summary>本局是否要过滤被禁的先古之民（每日挑战与未完成同步时不生效）。</summary>
+    public static bool AnyAncientBanActive
+    {
+        get
+        {
+            if (RunScope.IsDailyRun || !RunScope.IsAuthorityReady)
+            {
+                return false;
+            }
+
+            TryEnforceAncientFloor();
+            return Bans[BanCategory.Ancient].Count > 0;
+        }
+    }
 
     public static bool AnyCardFilterActive
     {
@@ -229,7 +250,7 @@ public static class BanState
 
         Entry.Logger.Info(
             $"[BanState] Left host-list mirror, restored local list ({Count(BanCategory.Character)} character(s)," +
-            $" card filter={FilterCharacterCards}).");
+            $" {Count(BanCategory.Ancient)} ancient(s), card filter={FilterCharacterCards}).");
         return true;
     }
 
@@ -365,6 +386,61 @@ public static class BanState
             $" (now {enabled}/{playable.Count} enabled). Splash and Kaleidoscope draw from other characters' pools and may run short with too few characters.");
 
         // 修好的名单要落盘，否则下次启动还要再修一遍；镜像态由 Save 自己拦。
+        Save();
+        return true;
+    }
+
+    /// <summary>
+    /// 读档后补一次先古下限裁剪：某一幕的专属先古被全部禁用时，按 Entry 顺序解除一个。
+    ///
+    /// 与角色下限同理，手改 bans.json 能绕开界面校验；而某幕候选集为空时会退回原始列表，
+    /// 或让该幕没有可用的先古。共享先古（达弗等）不计入任何一幕的名额，不参与这里的裁剪。
+    /// </summary>
+    public static bool TryEnforceAncientFloor()
+    {
+        if (!_ancientFloorPending || _mirrored)
+        {
+            return false;
+        }
+
+        var groups = AncientCatalog.GetActFloorGroups();
+        if (groups.Count == 0)
+        {
+            // ModelDb 还没初始化好，留着下次再试。
+            return false;
+        }
+
+        _ancientFloorPending = false;
+
+        var banned = Bans[BanCategory.Ancient];
+        if (banned.Count == 0)
+        {
+            return false;
+        }
+
+        var restored = new List<string>();
+        foreach (var group in groups)
+        {
+            if (group.ExclusiveEntries.Any(entry => !banned.Contains(entry)))
+            {
+                continue;
+            }
+
+            var pick = group.ExclusiveEntries[0];
+            if (banned.Remove(pick))
+            {
+                restored.Add($"{pick} ({group.ActEntry})");
+            }
+        }
+
+        if (restored.Count == 0)
+        {
+            return false;
+        }
+
+        Invalidate();
+        Entry.Logger.Warn(
+            $"[BanState] An act lost all of its available ancients; restored {string.Join(", ", restored)}.");
         Save();
         return true;
     }
@@ -532,6 +608,9 @@ public static class BanState
             // 手改 bans.json 可能绕开界面下限；ModelDb 没就绪时留待首次过滤时再裁。
             _characterFloorPending = true;
             TryEnforceCharacterFloor();
+
+            _ancientFloorPending = true;
+            TryEnforceAncientFloor();
         }
         catch (Exception ex)
         {
@@ -779,6 +858,9 @@ public static class BanState
         [JsonPropertyName("monsters")]
         public List<string>? monsters { get; set; }
 
+        [JsonPropertyName("ancients")]
+        public List<string>? ancients { get; set; }
+
         public IEnumerable<string> Get(BanCategory category) => category switch
         {
             BanCategory.Character => characters ?? [],
@@ -788,6 +870,7 @@ public static class BanState
             BanCategory.Event => events ?? [],
             BanCategory.Encounter => encounters ?? [],
             BanCategory.Monster => monsters ?? [],
+            BanCategory.Ancient => ancients ?? [],
             _ => [],
         };
 
@@ -815,6 +898,9 @@ public static class BanState
                     break;
                 case BanCategory.Monster:
                     monsters = values;
+                    break;
+                case BanCategory.Ancient:
+                    ancients = values;
                     break;
             }
         }

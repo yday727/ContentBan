@@ -182,27 +182,112 @@ internal static class GenerateRoomsPatch
 
     private static void Postfix(ActModel __instance)
     {
-        if (!BanState.AnyRoomFilterActive)
+        if (BanState.AnyRoomFilterActive)
+        {
+            try
+            {
+                var rooms = GetRooms(__instance);
+                if (rooms != null)
+                {
+                    FilterList(rooms.events, BanFilter.IsEventBanned, "事件");
+                    FilterList(rooms.normalEncounters, BanFilter.IsEncounterBanned, "普通遭遇");
+                    FilterList(rooms.eliteEncounters, BanFilter.IsEncounterBanned, "精英遭遇");
+                }
+            }
+            catch (Exception ex)
+            {
+                Entry.Logger.Error($"[Rooms] Event/encounter ban failed: {ex}");
+            }
+        }
+
+        if (BanState.AnyAncientBanActive)
+        {
+            try
+            {
+                FilterAncient(__instance);
+            }
+            catch (Exception ex)
+            {
+                Entry.Logger.Error($"[Rooms] Ancient ban failed: {ex}");
+            }
+        }
+    }
+
+    private static RoomSet? GetRooms(ActModel act)
+    {
+        var field = AccessTools.Field(typeof(ActModel), "_rooms");
+        return field?.GetValue(act) as RoomSet;
+    }
+
+    /// <summary>
+    /// 该幕最终的先古被禁时，从「该幕已解锁的专属先古 ∪ 该幕分到的共享先古」里挑一个未禁的替换。
+    /// 候选为空（手改存档禁光了整幕）时保留原版结果，宁可漏禁也不能让开局缺先古而崩溃。
+    /// </summary>
+    private static void FilterAncient(ActModel act)
+    {
+        var rooms = GetRooms(act);
+        if (rooms == null || !rooms.HasAncient)
         {
             return;
         }
 
+        var chosen = rooms.Ancient;
+        if (chosen == null || !BanFilter.IsAncientBanned(chosen))
+        {
+            return;
+        }
+
+        var candidates = GetAncientCandidates(act)
+            .Where(a => a != null
+                        && !string.Equals(a.Id.Entry, chosen.Id.Entry, StringComparison.Ordinal)
+                        && !BanState.IsBanned(BanCategory.Ancient, a.Id.Entry))
+            .GroupBy(a => a.Id.Entry, StringComparer.Ordinal)
+            .Select(g => g.First())
+            .OrderBy(a => a.Id.Entry, StringComparer.Ordinal)
+            .ToList();
+
+        if (candidates.Count == 0)
+        {
+            Entry.Logger.Info($"[Rooms] Ancient {chosen.Id.Entry} is banned but act {act.Id.Entry} has no allowed alternative; keeping the original.");
+            return;
+        }
+
+        var replacement = BanFilter.PickReplacementAncient(chosen.Id.Entry, act.Id.Entry, candidates);
+        if (replacement == null)
+        {
+            return;
+        }
+
+        rooms.Ancient = replacement;
+        Entry.Logger.Info($"[Rooms] Act {act.Id.Entry}: banned ancient {chosen.Id.Entry} replaced with {replacement.Id.Entry}.");
+    }
+
+    private static IEnumerable<AncientEventModel> GetAncientCandidates(ActModel act)
+    {
+        IEnumerable<AncientEventModel> unlocked;
         try
         {
-            var field = AccessTools.Field(typeof(ActModel), "_rooms");
-            if (field?.GetValue(__instance) is not RoomSet rooms)
-            {
-                return;
-            }
-
-            FilterList(rooms.events, BanFilter.IsEventBanned, "事件");
-            FilterList(rooms.normalEncounters, BanFilter.IsEncounterBanned, "普通遭遇");
-            FilterList(rooms.eliteEncounters, BanFilter.IsEncounterBanned, "精英遭遇");
+            var unlockState = RunManager.Instance?.DebugOnlyGetState()?.UnlockState;
+            unlocked = unlockState != null ? act.GetUnlockedAncients(unlockState) : act.AllAncients;
         }
-        catch (Exception ex)
+        catch
         {
-            Entry.Logger.Error($"[Rooms] Event/encounter ban failed: {ex}");
+            unlocked = act.AllAncients;
         }
+
+        // 共享先古（达弗等）由 RunManager 通过 SetSharedAncientSubset 分给第 2 幕及以后。
+        List<AncientEventModel>? shared = null;
+        try
+        {
+            var field = AccessTools.Field(typeof(ActModel), "_sharedAncientSubset");
+            shared = field?.GetValue(act) as List<AncientEventModel>;
+        }
+        catch
+        {
+            // 取不到就只按专属先古处理。
+        }
+
+        return (unlocked ?? []).Concat(shared ?? []);
     }
 
     private static void FilterList<T>(List<T> list, Func<T, bool> isBanned, string label) where T : class

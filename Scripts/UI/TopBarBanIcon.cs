@@ -248,6 +248,23 @@ public static class TopBarBanIcon
             }
         }
 
+        var bannedAncients = BanState.GetBanned(BanCategory.Ancient);
+        var ancientNames = new List<string>();
+        var unresolvedAncients = new List<string>();
+        var ancientCatalog = AncientCatalog.GetAncients();
+        foreach (var entry in bannedAncients)
+        {
+            var info = ancientCatalog.FirstOrDefault(a => string.Equals(a.Entry, entry, StringComparison.Ordinal));
+            if (info != null)
+            {
+                ancientNames.Add(AncientName(info.Ancient));
+            }
+            else
+            {
+                unresolvedAncients.Add(entry);
+            }
+        }
+
         var lines = new List<string>();
 
         if (names.Count > 0)
@@ -257,10 +274,19 @@ public static class TopBarBanIcon
                 $"禁止キャラクター（{names.Count}）：{string.Join(L.ListSeparator, names)}",
                 $"금지된 캐릭터 ({names.Count}): {string.Join(L.ListSeparator, names)}"));
         }
-        else if (banned.Count == 0)
+
+        if (ancientNames.Count > 0)
         {
-            lines.Add(L.T("没有禁用角色。", "No banned characters.",
-                "禁止したキャラクターはありません。", "금지된 캐릭터가 없습니다."));
+            lines.Add(L.T($"已禁用先古之民（{ancientNames.Count}）：{string.Join(L.ListSeparator, ancientNames)}",
+                $"Banned ancients ({ancientNames.Count}): {string.Join(L.ListSeparator, ancientNames)}",
+                $"禁止した先古の民（{ancientNames.Count}）：{string.Join(L.ListSeparator, ancientNames)}",
+                $"금지된 선고의 민 ({ancientNames.Count}): {string.Join(L.ListSeparator, ancientNames)}"));
+        }
+
+        if (banned.Count == 0 && bannedAncients.Count == 0)
+        {
+            lines.Add(L.T("没有禁用角色或先古之民。", "No banned characters or ancients.",
+                "禁止したキャラクターや先古の民はありません。", "금지된 캐릭터나 선고의 민이 없습니다."));
         }
 
         if (unresolved.Count > 0)
@@ -275,6 +301,15 @@ public static class TopBarBanIcon
                     $"{unresolved.Count} more entries no longer exist (mod removed or not installed), those bans have no effect: {list}",
                     $"他に{unresolved.Count}件のキャラクターが存在しません（MOD削除または未インストール）ため、その禁止は無効です：{list}",
                     $"추가로 {unresolved.Count}개 캐릭터가 존재하지 않아(모드 제거 또는 미설치) 해당 금지는 적용되지 않습니다: {list}"));
+        }
+
+        if (unresolvedAncients.Count > 0)
+        {
+            var list = string.Join(L.ListSeparator, unresolvedAncients);
+            lines.Add(L.T($"{unresolvedAncients.Count} 个先古之民当前不存在（所属模组已移除或未安装），这部分禁用不生效：{list}",
+                $"{unresolvedAncients.Count} ancients no longer exist (mod removed or not installed), those bans have no effect: {list}",
+                $"{unresolvedAncients.Count}件の先古の民が存在しません（MOD削除または未インストール）ため、その禁止は無効です：{list}",
+                $"{unresolvedAncients.Count}개 선고의 민이 존재하지 않아(모드 제거 또는 미설치) 해당 금지는 적용되지 않습니다: {list}"));
         }
 
         lines.Add(BanState.FilterCharacterCards
@@ -299,6 +334,19 @@ public static class TopBarBanIcon
         catch
         {
             return character.Id.Entry;
+        }
+    }
+
+    private static string AncientName(AncientEventModel ancient)
+    {
+        try
+        {
+            var text = ancient.Title.GetFormattedText();
+            return string.IsNullOrWhiteSpace(text) ? ancient.Id.Entry : text;
+        }
+        catch
+        {
+            return ancient.Id.Entry;
         }
     }
 
