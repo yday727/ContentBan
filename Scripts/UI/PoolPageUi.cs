@@ -247,7 +247,7 @@ public static class PoolPageUi
         FillParent(center);
         root.AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(1240f, 750f) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(1130f, 750f) };
         panel.AddThemeStyleboxOverride("panel", MakeBox(PanelBg, PanelBorder, 2, 12));
         center.AddChild(panel);
 
@@ -448,10 +448,10 @@ public static class PoolPageUi
 
             if (currentTab == Tab.Ancients)
             {
-                hint.Text = L.T("点击先古之民图标切换禁用状态。每一幕至少要保留 1 名可用先古之民（达弗等共享先古不计入）；每日挑战不应用禁用。",
-                    "Click an ancient to toggle. Every act must keep at least 1 available ancient (shared ones like Darv do not count). Daily runs ignore bans.",
-                    "先古の民アイコンをクリックして禁止を切り替えます。各幕には利用可能な先古の民が最低 1 名必要です（ダーヴなど共有の先古は含みません）。デイリーチャレンジでは適用されません。",
-                    "선고의 민 아이콘을 클릭해 금지를 전환합니다. 각 막에는 사용 가능한 선고의 민이 최소 1명 남아야 합니다(다르브 등 공유 선고는 제외). 일일 도전에는 적용되지 않습니다.");
+                hint.Text = L.T("点击先古之民图标切换禁用状态。每一幕至少要保留 1 名可用先古之民。",
+                    "Click an ancient to toggle. Every act must keep at least 1 available ancient.",
+                    "先古の民アイコンをクリックして禁止を切り替えます。各幕には利用可能な先古の民が最低 1 名必要です。",
+                    "선고의 민 아이콘을 클릭해 금지를 전환합니다. 각 막에는 사용 가능한 선고의 민이 최소 1명 남아야 합니다.");
                 return;
             }
 
@@ -788,10 +788,10 @@ public static class PoolPageUi
 
         if (nowBanned && !AncientCatalog.CanBan(entry, BanState.GetBanned(BanCategory.Ancient)))
         {
-            status.Text = L.T("每一幕至少要保留 1 名可用先古之民（达弗等共享先古不计入）。",
-                "Every act must keep at least 1 available ancient (shared ones like Darv do not count).",
-                "各幕には利用可能な先古の民が最低 1 名必要です（ダーヴなど共有の先古は含みません）。",
-                "각 막에는 사용 가능한 선고의 민이 최소 1명 남아야 합니다(다르브 등 공유 선고는 제외).");
+            status.Text = L.T("每一幕至少要保留 1 名可用先古之民。",
+                "Every act must keep at least 1 available ancient.",
+                "各幕には利用可能な先古の民が最低 1 名必要です。",
+                "각 막에는 사용 가능한 선고의 민이 최소 1명 남아야 합니다.");
             return;
         }
 

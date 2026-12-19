@@ -232,25 +232,18 @@ public static class TopBarBanIcon
     {
         var banned = BanState.GetBanned(BanCategory.Character);
         var names = new List<string>();
-        var unresolved = new List<string>();
 
-        // 只显示"当前确实存在"的角色：名字从本局已加载的角色里查，查不到说明该角色所属的模组
-        // 已被移除或未安装，这条禁用实际上不会生效，必须单独提示，否则玩家会以为它还在起作用。
+        // 只显示"当前确实存在"的角色：名字从本局已加载的角色里查。
         foreach (var entry in banned)
         {
             if (BanFilter.GetPlayableCharacters().FirstOrDefault(c => c.Id.Entry == entry) is { } model)
             {
                 names.Add(CharacterName(model));
             }
-            else
-            {
-                unresolved.Add(entry);
-            }
         }
 
         var bannedAncients = BanState.GetBanned(BanCategory.Ancient);
         var ancientNames = new List<string>();
-        var unresolvedAncients = new List<string>();
         var ancientCatalog = AncientCatalog.GetAncients();
         foreach (var entry in bannedAncients)
         {
@@ -258,10 +251,6 @@ public static class TopBarBanIcon
             if (info != null)
             {
                 ancientNames.Add(AncientName(info.Ancient));
-            }
-            else
-            {
-                unresolvedAncients.Add(entry);
             }
         }
 
@@ -289,34 +278,11 @@ public static class TopBarBanIcon
                 "禁止したキャラクターや先古の民はありません。", "금지된 캐릭터나 선고의 민이 없습니다."));
         }
 
-        if (unresolved.Count > 0)
-        {
-            var list = string.Join(L.ListSeparator, unresolved);
-            lines.Add(banned.Count == 0
-                ? L.T($"名单里有 {unresolved.Count} 个角色当前不存在，禁用不生效：{list}",
-                    $"{unresolved.Count} banned entries no longer exist, bans have no effect: {list}",
-                    $"禁止リストの{unresolved.Count}件のキャラクターが存在しないため、禁止は無効です：{list}",
-                    $"금지 목록의 {unresolved.Count}개 캐릭터가 존재하지 않아 금지가 적용되지 않습니다: {list}")
-                : L.T($"另有 {unresolved.Count} 个角色当前不存在（所属模组已移除或未安装），这部分禁用不生效：{list}",
-                    $"{unresolved.Count} more entries no longer exist (mod removed or not installed), those bans have no effect: {list}",
-                    $"他に{unresolved.Count}件のキャラクターが存在しません（MOD削除または未インストール）ため、その禁止は無効です：{list}",
-                    $"추가로 {unresolved.Count}개 캐릭터가 존재하지 않아(모드 제거 또는 미설치) 해당 금지는 적용되지 않습니다: {list}"));
-        }
-
-        if (unresolvedAncients.Count > 0)
-        {
-            var list = string.Join(L.ListSeparator, unresolvedAncients);
-            lines.Add(L.T($"{unresolvedAncients.Count} 个先古之民当前不存在（所属模组已移除或未安装），这部分禁用不生效：{list}",
-                $"{unresolvedAncients.Count} ancients no longer exist (mod removed or not installed), those bans have no effect: {list}",
-                $"{unresolvedAncients.Count}件の先古の民が存在しません（MOD削除または未インストール）ため、その禁止は無効です：{list}",
-                $"{unresolvedAncients.Count}개 선고의 민이 존재하지 않아(모드 제거 또는 미설치) 해당 금지는 적용되지 않습니다: {list}"));
-        }
-
         lines.Add(BanState.FilterCharacterCards
-            ? L.T("局内屏蔽卡牌：开启（不会出现在奖励、商店、事件中）",
-                "Card hiding: on (cards will not appear in rewards, shops or events)",
-                "カード非表示：オン（報酬・ショップ・イベントに出現しません）",
-                "카드 숨기기: 켜짐 (보상, 상점, 이벤트에 나오지 않습니다)")
+            ? L.T("局内屏蔽卡牌：开启",
+                "Card hiding: on",
+                "カード非表示：オン",
+                "카드 숨기기: 켜짐")
             : L.T("局内屏蔽卡牌：关闭（只禁止选择这些角色）",
                 "Card hiding: off (only character selection is blocked)",
                 "カード非表示：オフ（これらのキャラクターの選択のみ禁止）",
