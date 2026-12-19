@@ -10,21 +10,13 @@ using MegaCrit.Sts2.Core.Nodes.HoverTips;
 
 namespace ContentBan.UI;
 
-/// <summary>
-/// 局内顶栏的“禁用中”指示图标。
-///
-/// 图标复用游戏自带的“关闭的锁”贴图，保证和原版 UI 风格一致；
-/// 屏蔽卡牌开启时把锁染红，关闭时保持白色。
-/// 悬浮信息走游戏的 NHoverTipSet，而不是 Godot 默认 tooltip，
-/// 这样边框、字体和原版提示一致。
-/// </summary>
+/// <summary>局内顶栏的“禁用中”指示图标。</summary>
 public static class TopBarBanIcon
 {
     private const string IconName = "ContentBan.BanIcon";
-    /// <summary>
-    /// 关闭状态的锁图标候选。第一个是主菜单里"未解锁条目"用的合上的锁；
-    /// 找不到时按顺序回退，最后才退回开启的解锁图标。
-    /// </summary>
+    private const string LocTable = "main_menu_ui";
+    private const string TitleKey = "CHARACTERPOOLBAN.TITLE";
+
     private static readonly string[] IconTexturePaths =
     {
         "res://images/packed/main_menu/submenu_lock.png",
@@ -33,26 +25,15 @@ public static class TopBarBanIcon
         "res://images/packed/unlock_icon.png",
     };
 
-    /// <summary>
-    /// 两种状态都用“关闭的锁”，只用颜色区分：
-    /// 屏蔽卡牌开启 = 红色（真正把牌锁住了）；关闭 = 白色（只锁角色）。
-    /// </summary>
     private static readonly Color BanColor = new(1f, 0.36f, 0.33f);
 
     private static Texture2D? _closedLock;
-    private const string LocTable = "main_menu_ui";
-    private const string TitleKey = "CHARACTERPOOLBAN.TITLE";
+    private static readonly Dictionary<NTopBar, EntryNode> Icons = new();
+    private static L.Lang? _injectedLang;
 
     private sealed record EntryNode(MarginContainer Root, TextureRect Icon);
 
-    /// <summary>锁贴图（两种状态共用，颜色在 Refresh 里按开关设置）。</summary>
-    private static Texture2D? LockTexture
-        => _closedLock ??= LoadFirstAvailable(IconTexturePaths);
-
-    private static readonly Dictionary<NTopBar, EntryNode> Icons = new();
-
-    /// <summary>已经注入到游戏本地化表的语言，切换语言时需要重新注入标题。</summary>
-    private static L.Lang? _injectedLang;
+    private static Texture2D? LockTexture => _closedLock ??= LoadFirstAvailable(IconTexturePaths);
 
     public static void Attach(NTopBar bar)
     {
@@ -63,21 +44,15 @@ public static class TopBarBanIcon
                 return;
             }
 
-            // 放在计时器左边：直接插到计时器所在的容器里、计时器之前。
-            // 兜底不能用 NTopBar.RightContainer：那是 0.114 才有的属性，0.111 没有；
-            // 改用节点名查（不存在时 GetNodeOrNull 返回 null，两版都安全），最后才退回顶栏自身。
             var timer = bar.Timer;
             var host = (Node?)timer?.GetParent()
                        ?? bar.GetNodeOrNull<Container>("RightAlignedStuff")
                        ?? (Node?)bar;
             if (host == null)
             {
-                Entry.Logger.Info("[TopBar] No usable top bar container found; skipping the ban icon.");
                 return;
             }
 
-            // MarginContainer 负责和右侧计时器之间留出间距；
-            // 容器布局会覆盖子节点的 Position，所以只能用 margin，不能直接改坐标。
             var wrapper = new MarginContainer();
             wrapper.AddThemeConstantOverride("margin_right", 27);
             wrapper.AddThemeConstantOverride("margin_left", 0);
@@ -116,14 +91,13 @@ public static class TopBarBanIcon
                 }
                 catch
                 {
-                    // 提示已经被别的控件清掉时忽略。
+                    // 提示已被清除。
                 }
             };
 
             wrapper.AddChildSafely(icon);
             host.AddChildSafely(wrapper);
 
-            // 让图标停在计时器左侧，而不是容器末尾。
             if (timer != null && host == timer.GetParent())
             {
                 host.MoveChild(wrapper, timer.GetIndex());
@@ -140,7 +114,6 @@ public static class TopBarBanIcon
             };
 
             Refresh(bar);
-            Entry.Logger.Info($"[TopBar] Ban indicator attached (container {host.Name}).");
         }
         catch (Exception ex)
         {
@@ -155,15 +128,11 @@ public static class TopBarBanIcon
             return;
         }
 
-        var any = BanState.HasAnyBans;
-        nodes.Root.Visible = any;
-
-        // 两种状态共用关闭锁贴图：开启屏蔽卡牌染红，关闭为白色。
+        nodes.Root.Visible = BanState.HasAnyBans;
         nodes.Icon.Texture = LockTexture;
         nodes.Icon.Modulate = CurrentColor;
     }
 
-    /// <summary>开启“局内屏蔽卡牌”时用红色，关闭时保持白色。</summary>
     private static Color CurrentColor
         => BanState.FilterCharacterCards ? BanColor : Colors.White;
 
@@ -172,8 +141,7 @@ public static class TopBarBanIcon
         EnsureLocalization();
 
         var title = new LocString(LocTable, TitleKey);
-        var description = BuildDescription();
-        return new HoverTip(title, description, LockTexture);
+        return new HoverTip(title, BuildDescription(), LockTexture);
     }
 
     private static Texture2D? LoadFirstAvailable(IReadOnlyList<string> paths)
@@ -185,24 +153,18 @@ public static class TopBarBanIcon
                 var texture = ResourceLoader.Load<Texture2D>(path);
                 if (texture != null)
                 {
-                    Entry.Logger.Info($"[TopBar] Using icon: {path}");
                     return texture;
                 }
             }
             catch
             {
-                // 换下一个候选。
+                // 尝试下一个候选。
             }
         }
 
-        Entry.Logger.Info("[TopBar] All lock icon candidates failed to load.");
         return null;
     }
 
-    /// <summary>
-    /// 把提示框放到图标正下方并做屏幕边界收敛。
-    /// NHoverTipSet 的对齐枚举只有 None/Left/Right，没有 Below，所以这里手动定位。
-    /// </summary>
     private static void PlaceTipBelow(Control icon, NHoverTipSet? tip)
     {
         try
@@ -222,9 +184,9 @@ public static class TopBarBanIcon
 
             tip.GlobalPosition = new Vector2(x, y);
         }
-        catch (Exception ex)
+        catch
         {
-            Entry.Logger.Info($"[TopBar] Failed to position the hover tip: {ex.Message}");
+            // 定位失败不影响提示显示。
         }
     }
 
@@ -233,7 +195,6 @@ public static class TopBarBanIcon
         var banned = BanState.GetBanned(BanCategory.Character);
         var names = new List<string>();
 
-        // 只显示"当前确实存在"的角色：名字从本局已加载的角色里查。
         foreach (var entry in banned)
         {
             if (BanFilter.GetPlayableCharacters().FirstOrDefault(c => c.Id.Entry == entry) is { } model)
@@ -279,10 +240,7 @@ public static class TopBarBanIcon
         }
 
         lines.Add(BanState.FilterCharacterCards
-            ? L.T("局内屏蔽卡牌：开启",
-                "Card hiding: on",
-                "カード非表示：オン",
-                "카드 숨기기: 켜짐")
+            ? L.T("局内屏蔽卡牌：开启", "Card hiding: on", "カード非表示：オン", "카드 숨기기: 켜짐")
             : L.T("局内屏蔽卡牌：关闭（只禁止选择这些角色）",
                 "Card hiding: off (only character selection is blocked)",
                 "カード非表示：オフ（これらのキャラクターの選択のみ禁止）",
@@ -316,10 +274,6 @@ public static class TopBarBanIcon
         }
     }
 
-    /// <summary>
-    /// 纯 DLL 模组没有本地化表，只能把提示标题临时并入一个已存在的表里。
-    /// 失败不影响功能，只是标题会退化成键名。
-    /// </summary>
     private static void EnsureLocalization()
     {
         var lang = L.Current;
@@ -345,9 +299,9 @@ public static class TopBarBanIcon
 
             _injectedLang = lang;
         }
-        catch (Exception ex)
+        catch
         {
-            Entry.Logger.Info($"[TopBar] Localization injection failed (keys will be shown): {ex.Message}");
+            // 注入失败时标题显示为键名。
         }
     }
 }

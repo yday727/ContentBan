@@ -3,18 +3,10 @@ using ContentBan.Core;
 using ContentBan.Net;
 using ContentBan.UI;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
 
 namespace ContentBan.Patches;
 
-/// <summary>
-/// 选人界面相关补丁。
-/// 时序依据（0.111.0 反编译源码）：
-/// - _Ready 内调用 InitCharacterButtons()，此时按钮已全部创建；
-/// - OnSubmenuOpened 会把所有"已解锁"按钮重新 Enable，所以禁用状态必须在这之后再投影一次；
-/// - 选中角色走 FocusEntered -> NCharacterSelectButton.Select() -> 代理.SelectCharacter()。
-/// </summary>
 [HarmonyPatch(typeof(NCharacterSelectScreen), nameof(NCharacterSelectScreen._Ready))]
 internal static class CharacterSelectReadyPatch
 {
@@ -33,7 +25,6 @@ internal static class CharacterSelectReadyPatch
     }
 }
 
-/// <summary>每次打开选人界面都会重设按钮状态，这里再投影一次禁用。</summary>
 [HarmonyPatch(typeof(NCharacterSelectScreen), nameof(NCharacterSelectScreen.OnSubmenuOpened))]
 internal static class CharacterSelectOpenedPatch
 {
@@ -51,16 +42,7 @@ internal static class CharacterSelectOpenedPatch
     }
 }
 
-/// <summary>
-/// 拦截“选中被禁用角色”。
-///
-/// 两个游戏版本的签名不同，不能用属性把签名写死：
-/// - v0.111.x：<c>SelectCharacter(NCharacterSelectButton charSelectButton, CharacterModel characterModel)</c>
-/// - v0.114.x：<c>SelectCharacter(NCharacterSelectButton charSelectButton)</c>
-/// 写死任何一边都会在另一边绑定失败（补丁被静默跳过、拦截完全无效）。
-/// 这里在运行时按参数个数选目标，Prefix 用 <c>object[] __args</c> 取第一个参数，
-/// 角色统一从按钮的 Character 属性读，两种签名都成立。
-/// </summary>
+/// <summary>拦截选中被禁角色。SelectCharacter 的签名随游戏版本变化，运行时按参数个数定位。</summary>
 [HarmonyPatch]
 internal static class CharacterSelectSelectPatch
 {
@@ -78,7 +60,6 @@ internal static class CharacterSelectSelectPatch
             throw new MissingMethodException($"{nameof(NCharacterSelectScreen)}.SelectCharacter");
         }
 
-        Entry.Logger.Info($"[CharacterSelect] SelectCharacter target signature: {picked.GetParameters().Length} parameter(s)");
         return picked;
     }
 
@@ -94,18 +75,11 @@ internal static class CharacterSelectSelectPatch
 
             if (charSelectButton.IsRandom)
             {
-                // 全部角色都被禁时，随机按钮也必须失效，否则开局会落到空列表。
                 return BanFilter.HasSelectableCharacter();
             }
 
             var character = charSelectButton.Character;
-            if (character == null || !BanState.IsBannedCharacter(character))
-            {
-                return true;
-            }
-
-            Entry.Logger.Info($"[CharacterSelect] Blocked selection of banned character {character.Id.Entry}");
-            return false;
+            return character == null || !BanState.IsBannedCharacter(character);
         }
         catch (Exception ex)
         {
@@ -115,13 +89,6 @@ internal static class CharacterSelectSelectPatch
     }
 }
 
-/// <summary>
-/// 大厅初始化完成后挂上网络接收器。
-///
-/// 注意：这里**不**在 <c>OnSubmenuClosed</c> 里摘掉接收器。选人界面关闭往往就是"开一局"的瞬间，
-/// 一摘会把刚拿到的权威名单标记一起复位，局内又退回本地存档；真正的清理交给
-/// <see cref="ContentBan.Net.BanSync.Attach(INetGameService?)"/>（换新连接时丢掉旧连接）。
-/// </summary>
 [HarmonyPatch(typeof(NCharacterSelectScreen), "AfterInitialized")]
 internal static class CharacterSelectInitializedPatch
 {
@@ -138,7 +105,6 @@ internal static class CharacterSelectInitializedPatch
     }
 }
 
-/// <summary>新玩家连入时，房主主动补发一份当前名单。</summary>
 [HarmonyPatch(typeof(NCharacterSelectScreen), nameof(NCharacterSelectScreen.PlayerConnected))]
 internal static class CharacterSelectPlayerConnectedPatch
 {
@@ -158,7 +124,6 @@ internal static class CharacterSelectPlayerConnectedPatch
     }
 }
 
-/// <summary>把"名单变化"接到当前选人界面的按钮刷新上，界面销毁时自动解绑。</summary>
 internal static class ScreenBinding
 {
     private static readonly Dictionary<NCharacterSelectScreen, Action> Subscribers = new();

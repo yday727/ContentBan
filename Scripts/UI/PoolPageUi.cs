@@ -9,26 +9,13 @@ using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
 
 namespace ContentBan.UI;
 
-/// <summary>
-/// 选人界面上的"禁用池"入口与禁用页面（角色 / 先古之民两个页签），全部用代码构建，
-/// 不依赖额外场景/资源（本模组是纯 DLL）。
-///
-/// 角色列表直接取界面上的 <see cref="NCharacterSelectButton"/>：
-/// 这样无论原版角色还是 RitsuLib 等框架注册的模组角色，只要出现在选人栏里就一定在名单上。
-/// 先古之民列表从当前 ModelDb 动态读取（见 <see cref="AncientCatalog"/>），
-/// 模组往任意一幕追加的先古（含第 4 幕）也会自动列出。
-/// </summary>
+/// <summary>选人界面的“禁用池”入口与页面（角色 / 先古之民页签）。</summary>
 public static class PoolPageUi
 {
     private const string EntryButtonName = "ContentBan.CharacterPool.Entry";
     private const string ModalName = "ContentBan.CharacterPool.Modal";
     private const string ButtonContainerPath = "CharSelectButtons/ButtonContainer";
 
-    /// <summary>
-    /// 禁用后必须保留的可用角色数。
-    /// 万花筒会从"其他角色"里取 3 个池；可用角色少于 4 时它每次奖励会少一张。
-    /// </summary>
-    // 与读档时的下限裁剪共用同一个常量，避免界面能点、读档又裁掉的矛盾。
     private const int MinEnabledCharacters = BanState.MinEnabledCharacters;
 
     private enum Tab
@@ -53,7 +40,7 @@ public static class PoolPageUi
     private static readonly Color SelectedBg = new("3a2f1a");
     private static readonly Color SelectedText = new("ffe9b0");
 
-    // ------------------------------------------------------------------ 入口按钮
+    private static readonly HashSet<NCharacterSelectButton> BlockedByMod = new();
 
     public static void EnsureEntryButton(NCharacterSelectScreen screen)
     {
@@ -68,8 +55,6 @@ public static class PoolPageUi
             Text = L.T("禁用池", "Ban Pool", "禁止プール", "금지 풀"),
             FocusMode = Control.FocusModeEnum.All,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-            // 不写「牌不会再出现」：卡牌是否屏蔽由页面内的开关决定，这句在建按钮时就固定下来，
-            // 写了会在开关关闭后变成错的描述。
             TooltipText = L.T("禁用角色与先古之民；可在此页选择是否同时屏蔽被禁角色的卡牌",
                 "Ban characters and ancients; choose on this page whether to hide banned characters' cards too",
                 "キャラクターと先古の民を禁止します。この画面で禁止キャラのカードも非表示にするか選べます",
@@ -83,8 +68,6 @@ public static class PoolPageUi
         button.AddThemeStyleboxOverride("pressed", MakeBox(new Color("0f0d0a"), new Color("e0bb61"), 2, 8));
         button.AddThemeStyleboxOverride("focus", MakeBox(new Color("0f0d0a"), new Color("e0bb61"), 2, 8));
 
-        // 顶部居中：放在底部会压住原版角色格，所以整体放在最上方。
-        // ZIndex 抬高，避免被后绘制的容器盖住导致点击落空。
         button.AnchorLeft = 0.5f;
         button.AnchorRight = 0.5f;
         button.AnchorTop = 0f;
@@ -95,27 +78,10 @@ public static class PoolPageUi
         button.OffsetBottom = 70f;
         button.ZIndex = 100;
 
-        button.Pressed += () =>
-        {
-            Entry.Logger.Info("[PoolPageUi] Ban pool button pressed.");
-            Open(screen);
-        };
+        button.Pressed += () => Open(screen);
         screen.AddChildSafely(button);
     }
 
-    // ------------------------------------------------------------------ 选人按钮状态
-
-    /// <summary>
-    /// 只记录“本模组主动禁用”的按钮。
-    /// 这样刷新只会把被我们自己关掉的按钮重新打开，不会误恢复游戏因其它原因（开局中、未解锁）关闭的控件。
-    /// </summary>
-    private static readonly HashSet<NCharacterSelectButton> BlockedByMod = new();
-
-    /// <summary>
-    /// 把禁用状态投影到选人栏：被禁角色按钮不可聚焦（Disable 会把 FocusMode 设为 None，
-    /// 鼠标和手柄都无法选中），并用锁图标 + 红色调表示不可用。
-    /// 注意 OnSubmenuOpened 会重新启用所有已解锁按钮，所以这个刷新要在其之后反复执行。
-    /// </summary>
     public static void RefreshCharacterButtons(NCharacterSelectScreen screen)
     {
         var container = screen.GetNodeOrNull<Control>(ButtonContainerPath);
@@ -164,7 +130,6 @@ public static class PoolPageUi
             {
                 if (BlockedByMod.Remove(button))
                 {
-                    // 只恢复被本模组关掉的按钮。
                     if (!button.IsLocked)
                     {
                         button.Enable();
@@ -181,7 +146,6 @@ public static class PoolPageUi
             }
         }
 
-        // 当前选中项被禁（例如房主刚禁掉自己选的角色）时，自动切换到第一个可用角色。
         if (blockedSelection != null)
         {
             blockedSelection.Deselect();
@@ -199,13 +163,8 @@ public static class PoolPageUi
         BlockedByMod.RemoveWhere(static b => !GodotObject.IsInstanceValid(b));
     }
 
-    // ------------------------------------------------------------------ 禁用页面
-
     public static void Open(NCharacterSelectScreen screen)
     {
-        // 注意：不能用 NModalContainer.Add()。
-        // 它内部会执行 (IScreenContext)modalToCreate，普通 Control 会抛 InvalidCastException，
-        // 表现为"点按钮完全没反应"。这里直接把面板挂到选人界面上，并用高 ZIndex + 半透明遮罩隔离输入。
         try
         {
             OpenCore(screen);
@@ -218,7 +177,6 @@ public static class PoolPageUi
 
     private static void OpenCore(NCharacterSelectScreen screen)
     {
-        // 同一时间只保留一个禁用池页面。
         foreach (var child in screen.GetChildren())
         {
             if (child is Control control && control.Name == ModalName)
@@ -293,7 +251,6 @@ public static class PoolPageUi
         hint.AddThemeColorOverride("font_color", Muted);
         column.AddChild(hint);
 
-        // 状态提示先建出来，后面的开关处理器要立刻能写它。
         var status = new Label
         {
             Text = string.Empty,
@@ -315,7 +272,6 @@ public static class PoolPageUi
         right.AddThemeConstantOverride("separation", 8);
         body.AddChild(right);
 
-        // 是否在局内屏蔽被禁角色的卡牌。关闭后只禁选角色，卡牌照常出现在奖励/商店/跨角色效果里。
         var toggle = new CheckBox
         {
             Text = L.T("局内屏蔽被禁用角色的卡牌", "Hide banned characters' cards during runs",
@@ -345,7 +301,6 @@ public static class PoolPageUi
                 : L.T("已关闭：只禁止选角色，卡牌仍会正常出现。", "Disabled: only character selection is blocked.",
                     "オフ：キャラ選択のみ禁止され、カードは通常どおり出現します。",
                     "꺼짐: 캐릭터 선택만 금지되며 카드는 정상적으로 나옵니다.");
-            Entry.Logger.Info($"[Pool] In-run card filtering -> {pressed}");
         };
 
         var scroll = new ScrollContainer
@@ -353,14 +308,11 @@ public static class PoolPageUi
             CustomMinimumSize = new Vector2(0f, 410f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            // 横向不滚动也不显示滚动条；5 列固定宽度已经保证不会超宽。
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            // 纵向仅在模组角色/先古多到超出可视区时才出现。
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
         };
         right.AddChild(scroll);
 
-        // 网格始终从左侧开始排列，不随列数居中。
         var grid = new GridContainer
         {
             Columns = 5,
@@ -388,7 +340,6 @@ public static class PoolPageUi
         var characterTiles = new List<(Control Tile, bool IsVanilla, Action Refresh)>();
         var ancientTiles = new List<(Control Tile, AncientGroup Group, Action Refresh)>();
 
-        // 左侧分组按钮：角色页用前 3 个（全部/原版/Mod），先古页用 5 个（全部/第1幕/第2幕/第3幕/其他）。
         var groupButtons = new List<Button>();
         for (var i = 0; i < 5; i++)
         {
@@ -422,8 +373,7 @@ public static class PoolPageUi
         {
             var (tile, refresh) = BuildTile(screen, character, isOwner, status);
             grid.AddChild(tile);
-            var isVanilla = IsVanillaCharacter(character);
-            characterTiles.Add((tile, isVanilla, refresh));
+            characterTiles.Add((tile, IsVanillaCharacter(character), refresh));
             refreshers.Add(refresh);
         }
 
@@ -468,8 +418,8 @@ public static class PoolPageUi
 
         void RefreshSidebar()
         {
-            var charTab = currentTab == Tab.Characters;
-            var labels = charTab
+            var charTabNow = currentTab == Tab.Characters;
+            var labels = charTabNow
                 ? new[]
                 {
                     L.T("全部", "All", "すべて", "전체"),
@@ -495,7 +445,7 @@ public static class PoolPageUi
                 }
 
                 button.Text = labels[i];
-                var selected = charTab
+                var selected = charTabNow
                     ? (int)charGroup == i
                     : (ancientGroup.HasValue ? (int)ancientGroup.Value + 1 == i : i == 0);
                 ApplySidebarStyle(button, selected);
@@ -538,7 +488,6 @@ public static class PoolPageUi
                 refresh();
             }
 
-            // 客户端收到房主同步时，勾选框跟着变，但不触发本地的写盘/广播。
             if (toggle.ButtonPressed != BanState.FilterCharacterCards)
             {
                 toggle.SetPressedNoSignal(BanState.FilterCharacterCards);
@@ -569,11 +518,9 @@ public static class PoolPageUi
 
         RefreshAll();
 
-        // 客户端收到房主同步、或任意一端名单变化时，页内状态跟着刷新。
         BanState.Changed += RefreshAll;
         root.TreeExiting += () => BanState.Changed -= RefreshAll;
 
-        // 点到遮罩（面板之外）也能关闭。
         dim.GuiInput += (InputEvent e) =>
         {
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -582,12 +529,9 @@ public static class PoolPageUi
             }
         };
 
-        // 直接挂在选人界面上，压过所有同级 UI。
         root.ZIndex = 1000;
         screen.AddChildSafely(root);
         close.GrabFocus();
-        Entry.Logger.Info(
-            $"[PoolPageUi] Ban pool page opened: {characters.Count} character(s), {ancients.Count} ancient(s), owner={isOwner}.");
     }
 
     private static (Control Tile, Action Refresh) BuildTile(
@@ -609,9 +553,9 @@ public static class PoolPageUi
         {
             texture = character.CharacterSelectIcon;
         }
-        catch (Exception ex)
+        catch
         {
-            Entry.Logger.Info($"[PoolPageUi] Failed to load character icon {character.Id.Entry}: {ex.Message}");
+            // 图标加载失败时显示空按钮。
         }
 
         var icon = MakeIconButton(texture, isOwner, title, new Vector2(152f, 124f));
@@ -648,12 +592,10 @@ public static class PoolPageUi
 
         icon.Pressed += () =>
         {
-            if (!isOwner)
+            if (isOwner)
             {
-                return;
+                Toggle(screen, character, status);
             }
-
-            Toggle(screen, character, status);
         };
 
         Refresh();
@@ -680,9 +622,9 @@ public static class PoolPageUi
         {
             texture = ancient.MapIcon;
         }
-        catch (Exception ex)
+        catch
         {
-            Entry.Logger.Info($"[PoolPageUi] Failed to load ancient icon {ancient.Id.Entry}: {ex.Message}");
+            // 图标加载失败时显示空按钮。
         }
 
         var icon = MakeIconButton(texture, isOwner, title, new Vector2(152f, 124f));
@@ -719,12 +661,10 @@ public static class PoolPageUi
 
         icon.Pressed += () =>
         {
-            if (!isOwner)
+            if (isOwner)
             {
-                return;
+                ToggleAncient(screen, ancient, title, status);
             }
-
-            ToggleAncient(screen, ancient, title, status);
         };
 
         Refresh();
@@ -738,7 +678,6 @@ public static class PoolPageUi
 
         if (nowBanned)
         {
-            // 万花筒取"其他角色"的池，其他角色少于三名时每次奖励的可选张数会变少。
             var remaining = BanFilter.GetPlayableCharacters()
                 .Count(c => c.Id.Entry != character.Id.Entry && !BanState.IsBannedCharacter(c));
             if (remaining < MinEnabledCharacters)
@@ -756,11 +695,9 @@ public static class PoolPageUi
             return;
         }
 
-        // 只有房主/单人能进到这里（客户端按钮是 Disabled 的），所以可以安全落盘。
         BanState.Save();
         BanSync.Broadcast(screen.Lobby);
 
-        // 文案必须跟着「局内屏蔽卡牌」开关走：开关关闭时只禁选角色，不能再承诺"牌不会出现"。
         status.Text = nowBanned
             ? BanState.FilterCharacterCards
                 ? L.T($"已禁用 {title}：它的牌不会再出现在局内。", $"{title} is banned; its cards will no longer appear.",
@@ -773,8 +710,6 @@ public static class PoolPageUi
             : L.T($"已解除禁用 {title}。", $"{title} is enabled again.",
                 $"{title} の禁止を解除しました。",
                 $"{title} 금지가 해제되었습니다.");
-
-        Entry.Logger.Info($"[Pool] Character {character.Id.Entry} -> {(nowBanned ? "banned" : "allowed")}");
     }
 
     private static void ToggleAncient(
@@ -810,11 +745,7 @@ public static class PoolPageUi
             : L.T($"已解除禁用先古之民 {title}。", $"{title} is enabled again.",
                 $"先古の民 {title} の禁止を解除しました。",
                 $"선고의 민 {title} 금지가 해제되었습니다.");
-
-        Entry.Logger.Info($"[Pool] Ancient {entry} -> {(nowBanned ? "banned" : "allowed")}");
     }
-
-    // ------------------------------------------------------------------ 工具
 
     public static bool IsOwner(NCharacterSelectScreen screen)
     {
@@ -837,7 +768,6 @@ public static class PoolPageUi
             .ToList();
     }
 
-    /// <summary>原版角色都在游戏主程序集 sts2 里，模组角色在各自模组程序集里。</summary>
     private static bool IsVanillaCharacter(CharacterModel character)
     {
         try
@@ -875,10 +805,6 @@ public static class PoolPageUi
         }
     }
 
-    /// <summary>
-    /// 生成图标按钮：图像放在按钮内部的 TextureRect 里做 KeepAspectCentered，
-    /// 不依赖 Button 自带的图标排版（默认贴左，竖版头像会明显偏在一边）。
-    /// </summary>
     private static Button MakeIconButton(Texture2D? texture, bool isOwner, string tooltip, Vector2 size)
     {
         var button = new Button
@@ -899,7 +825,6 @@ public static class PoolPageUi
                 Texture = texture,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                // 鼠标事件穿透给按钮，点击仍然触发 Pressed。
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             image.AnchorLeft = 0f;

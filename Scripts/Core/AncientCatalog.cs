@@ -2,7 +2,6 @@ using MegaCrit.Sts2.Core.Models;
 
 namespace ContentBan.Core;
 
-/// <summary>先古之民在禁用页里的分组（按它所属的幕划分，共享先古与第 4 幕及以后归入 Other）。</summary>
 public enum AncientGroup
 {
     Act1 = 0,
@@ -11,7 +10,6 @@ public enum AncientGroup
     Other = 3,
 }
 
-/// <summary>一位先古之民的展示与归属信息。</summary>
 public sealed record AncientInfo(
     AncientEventModel Ancient,
     string Entry,
@@ -19,22 +17,12 @@ public sealed record AncientInfo(
     bool IsShared,
     IReadOnlyList<int> ActIndices);
 
-/// <summary>一幕的「至少保留一位」约束：只统计该幕自己的先古，不含共享先古。</summary>
+/// <summary>一幕至少保留一名专属先古的约束；共享先古不计入。</summary>
 public sealed record AncientActFloor(string ActEntry, int ActIndex, IReadOnlyList<string> ExclusiveEntries);
 
-/// <summary>
-/// 从当前 <see cref="ModelDb"/> 动态读取先古之民与所属幕：
-/// 原版有「第 1~3 幕专属 + 共享（达弗）」，模组可以往任意幕（包括第 4 幕及以后）
-/// 追加先古，所以这里不写死任何 ID，全部按 <c>ActModel.AllAncients</c> 与
-/// <c>ModelDb.AllSharedAncients</c> 现算。
-///
-/// 约束规则：
-/// - 每一幕的**专属**先古（所有幕都算，含模组新增的第 4 幕）至少保留 1 个可用；
-/// - 共享先古（达弗等）不计入任何一幕的名额，可以被单独禁用。
-/// </summary>
+/// <summary>从当前 ModelDb 动态读取先古之民及其所属幕。</summary>
 public static class AncientCatalog
 {
-    /// <summary>列出当前加载的全部先古之民（含原版、共享与模组新增）。</summary>
     public static List<AncientInfo> GetAncients()
     {
         try
@@ -55,7 +43,7 @@ public static class AncientCatalog
             }
             catch
             {
-                // ModelDb 尚未就绪时按无共享先古继续，调用方会拿到空表或在就绪后再取。
+                // ModelDb 尚未就绪。
             }
 
             var models = new Dictionary<string, AncientEventModel>(StringComparer.Ordinal);
@@ -104,7 +92,6 @@ public static class AncientCatalog
                 Register(ancient);
             }
 
-            // 兜底：未挂到任何幕里、但被 ModelDb 认定为先古的条目也列出来，方便模组作者看见。
             try
             {
                 foreach (var ancient in ModelDb.AllAncients ?? [])
@@ -114,7 +101,7 @@ public static class AncientCatalog
             }
             catch
             {
-                // 忽略：上面的幕列表已经覆盖了正常情况。
+                // 忽略。
             }
 
             var result = new List<AncientInfo>(models.Count);
@@ -123,8 +110,7 @@ public static class AncientCatalog
                 var entry = pair.Key;
                 var isShared = sharedIds.Contains(entry);
                 var indices = actIndices.TryGetValue(entry, out var set) ? set.ToList() : [];
-                var group = Classify(isShared, indices);
-                result.Add(new AncientInfo(pair.Value, entry, group, isShared, indices));
+                result.Add(new AncientInfo(pair.Value, entry, Classify(isShared, indices), isShared, indices));
             }
 
             return result
@@ -132,14 +118,12 @@ public static class AncientCatalog
                 .ThenBy(static a => a.Entry, StringComparer.Ordinal)
                 .ToList();
         }
-        catch (Exception ex)
+        catch
         {
-            Entry.Logger.Info($"[Ancients] Failed to read the ancient list: {ex.Message}");
             return [];
         }
     }
 
-    /// <summary>每一幕的专属先古名单（用于「每幕至少留一个」校验与读档裁剪）。</summary>
     public static List<AncientActFloor> GetActFloorGroups()
     {
         var result = new List<AncientActFloor>();
@@ -172,16 +156,14 @@ public static class AncientCatalog
                 }
             }
         }
-        catch (Exception ex)
+        catch
         {
             result.Clear();
-            Entry.Logger.Info($"[Ancients] Failed to read act ancient groups: {ex.Message}");
         }
 
         return result;
     }
 
-    /// <summary>在现有名单基础上再禁掉 <paramref name="entry"/> 是否会清空某一幕的专属先古。</summary>
     public static bool CanBan(string entry, IEnumerable<string>? currentlyBanned = null)
     {
         var banned = currentlyBanned as IReadOnlySet<string>
@@ -260,7 +242,7 @@ public static class AncientCatalog
         }
         catch
         {
-            // ModelDb 未就绪：按空集合继续。
+            // ModelDb 未就绪。
         }
 
         return set;

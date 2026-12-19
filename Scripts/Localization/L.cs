@@ -3,13 +3,7 @@ using MegaCrit.Sts2.Core.Platform;
 
 namespace ContentBan.Localization;
 
-/// <summary>
-/// 四语文案（简繁中文 / 英文 / 日文 / 韩文）。
-///
-/// 纯 DLL 模组不带 PCK，无法自带本地化 JSON 表，所以文案直接写进代码。
-/// 语言以游戏内设置为准（<see cref="LocManager.Language"/> 的三位码 zhs/zht/jpn/kor），
-/// 取不到时回退到平台语言，再取不到就用英文。
-/// </summary>
+/// <summary>内置四语文案（中简繁 / 英 / 日 / 韩）。</summary>
 public static class L
 {
     public enum Lang
@@ -20,9 +14,6 @@ public static class L
         Korean,
     }
 
-    /// <summary>
-    /// 每次现读游戏语言，玩家在设置里切换语言后新打开的界面即可生效。
-    /// </summary>
     public static Lang Current => Detect();
 
     public static bool IsChinese => Current == Lang.Chinese;
@@ -33,7 +24,6 @@ public static class L
 
         if (code.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
         {
-            // 简体与繁体都用同一套中文文案。
             return Lang.Chinese;
         }
 
@@ -77,7 +67,6 @@ public static class L
         }
     }
 
-    /// <summary>按当前语言取文案：中文、英文、日文、韩文各一份。</summary>
     public static string T(string zh, string en, string ja, string ko)
         => Current switch
         {
@@ -87,7 +76,6 @@ public static class L
             _ => en,
         };
 
-    /// <summary>列表分隔符：中文与日文用顿号，英文与韩文用逗号。</summary>
     public static string ListSeparator
         => Current is Lang.Chinese or Lang.Japanese ? "、" : ", ";
 }

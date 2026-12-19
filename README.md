@@ -10,11 +10,11 @@
 
 ### v1.1.0（2026-12-19）
 
-- 新增「先古之民」禁用：原「角色池」改为「禁用池」，顶部为「角色 / 先古之民」页签，左侧为分组筛选（角色：全部 / 原版 / Mod；先古：全部 / 第1幕 / 第2幕 / 第3幕 / 其他）。
+- 新增「先古之民」禁用：原「角色池」改为「禁用池」，顶部为「角色 / 先古之民」页签，左侧为分组筛选。
 - 先古按幕保底：每一幕的专属先古至少保留 1 名可用；共享先古（如达弗）可单独禁用，不计入任何一幕的保底名额，归入「其他」；模组追加的先古与第4幕及以后的先古自动归入对应幕或「其他」，同样按所在幕保底。
-- 先古被禁时自动替换：该幕随机到被禁先古时，从该幕剩余可用先古中按「种子 + 被禁先古 + 幕」确定性选一位替换，同一局联机两端结果一致。
+- 先古被禁时自动替换：该幕随机到被禁先古时，从该幕剩余可用先古中按「种子 + 被禁先古 + 幕」确定性选一位替换，同一局联机两端结果一致，不破坏原版随机数序列。
 - 名单同步协议升级到 v3，同步与确认报文包含先古名单；存档新增 `ancients` 字段，读档时会裁剪违反每幕保底的手改存档。
-- 界面与文案：禁用池卡片收窄、头像居中、左对齐、去除滚动条并收紧面板宽度；精简先古相关提示；顶栏禁用名单不再提示已不存在的角色/先古。
+- 界面与文案：禁用池UI美化；精简先古相关提示；顶栏禁用名单不再提示已不存在的角色/先古。
 
 ## 功能
 
@@ -29,7 +29,6 @@
 | 角色下限 | 界面与读档都会保证至少 4 名可用角色，避免「从其他角色池取牌」的效果取空 |
 | 顶栏指示 | 局内顶栏显示「禁用中」图标，悬浮可看禁用名单与卡牌屏蔽状态 |
 | 多人 | 仅房主可设置，其他玩家只读；名单随房间同步 |
-| 每日挑战 | 不应用禁用，保持原版定义的固定种子与角色 |
 
 ## 安装
 
@@ -134,11 +133,11 @@ ContentBan adds a ban page to the character select screen. The host can ban char
 
 ### v1.1.0 (2026-12-19)
 
-- Ancient banning: the pool page is now a "Ban Pool" with Characters / Ancients tabs and left-side groups (characters: All / Vanilla / Mod; ancients: All / Act 1 / Act 2 / Act 3 / Other).
+- Ancient banning: the pool page is now a "Ban Pool" with Characters / Ancients tabs and left-side group filters.
 - Per-act floor: every act keeps at least 1 available act-specific ancient. Shared ancients (e.g. Darv) can be banned individually without counting toward any act's floor and are grouped under Other; modded or act-4+ ancients are grouped by their act (or Other) and still keep their own act's floor.
-- Banned ancient replacement: if an act rolls a banned ancient, it is swapped for a deterministic choice among that act's remaining allowed ancients based on run seed + banned ancient + act, so both ends agree in multiplayer.
+- Banned ancient replacement: if an act rolls a banned ancient, it is swapped for a deterministic choice among that act's remaining allowed ancients based on run seed + banned ancient + act, so both ends agree in multiplayer without disturbing vanilla RNG order.
 - Ban-list sync protocol bumped to v3 (characters + ancients); saves add an `ancients` field and enforce per-act floors on load.
-- UI: narrower cards, centered icons, left-aligned grid, no scrollbars, tighter panel; shorter ancient hints; the top-bar list no longer reports missing entries.
+- UI: ban pool UI polish; shorter ancient hints; the top-bar list no longer reports missing entries.
 
 **Install:** put `ContentBan.dll` and `ContentBan.json` into `<game dir>\mods\ContentBan\` and enable the mod in game.
 
