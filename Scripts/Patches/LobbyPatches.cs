@@ -32,7 +32,7 @@ internal static class ChangeCharacterPatch
                 return;
             }
 
-            var replacement = BanFilter.PickReplacementFor(character.Id.Entry, playerId);
+            var replacement = BanFilter.PickReplacementFor(character.Id.Entry, playerId, BeginRunLocallyPatch.CurrentSeed);
             if (replacement != null)
             {
                 character = replacement;
@@ -48,6 +48,8 @@ internal static class ChangeCharacterPatch
 [HarmonyPatch(typeof(StartRunLobby), "BeginRunLocally")]
 internal static class BeginRunLocallyPatch
 {
+    internal static string? CurrentSeed { get; private set; }
+
     private static void Prefix(StartRunLobby __instance, string seed)
     {
         if (__instance.GameMode == GameMode.Daily)
@@ -55,6 +57,7 @@ internal static class BeginRunLocallyPatch
             return;
         }
 
+        CurrentSeed = seed;
         try
         {
             EnforceConcretePicks(__instance, seed);
@@ -67,6 +70,7 @@ internal static class BeginRunLocallyPatch
 
     private static void Postfix(StartRunLobby __instance)
     {
+        CurrentSeed = null;
         if (__instance.GameMode == GameMode.Daily || BanState.Count(BanCategory.Character) == 0)
         {
             return;

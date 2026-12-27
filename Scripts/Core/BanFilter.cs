@@ -59,7 +59,7 @@ public static class BanFilter
         return candidates[(int)(hash % (uint)candidates.Count)];
     }
 
-    public static CharacterModel? PickReplacementFor(string bannedEntry, ulong playerId)
+    public static CharacterModel? PickReplacementFor(string bannedEntry, ulong playerId, string? seed = null)
     {
         var candidates = GetSelectableCharacters()
             .OrderBy(static c => c.Id.Entry, StringComparer.Ordinal)
@@ -70,7 +70,7 @@ public static class BanFilter
             return null;
         }
 
-        var hash = StableHash($"{bannedEntry}|{playerId}");
+        var hash = StableHash($"{seed ?? string.Empty}|{bannedEntry}|{playerId}");
         return candidates[(int)(hash % (uint)candidates.Count)];
     }
 

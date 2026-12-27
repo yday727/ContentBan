@@ -8,6 +8,10 @@
 
 ## 更新记录
 
+### v1.1.1（2026-12-27）
+
+- 修复：随机/轮换角色抽到被禁角色时的替换此前只看角色 ID 和玩家 ID，同一玩家每局都会落到同一个替换角色；现改为按「种子 + 被禁角色 + 玩家 ID」确定性替换，不同种子会换到不同可用角色，联机两端结果仍一致。
+
 ### v1.1.0（2026-12-19）
 
 - 新增「先古之民」禁用：原「角色池」改为「禁用池」，顶部为「角色 / 先古之民」页签，左侧为分组筛选。
@@ -23,7 +27,7 @@
 | 禁选角色 | 选人界面里被禁角色按钮变红、带锁图标、不可点击；当前选中的角色被禁时自动切到首个可用角色 |
 | 禁选先古之民 | 禁用池「先古之民」页签按幕禁用；每一幕至少保留 1 名专属先古可用，共享先古（如达弗）可单独禁用且不计入保底；模组追加先古自动按所属幕分组 |
 | 先古替换 | 该幕随机到被禁先古时，从同幕可用先古中按种子确定性替换，单机与联机两端一致 |
-| 随机角色 | 随机/轮换角色落到被禁角色时，按 `(角色ID, 玩家ID)` 确定性替换为可用角色，主机与客户端结果一致 |
+| 随机角色 | 随机/轮换角色落到被禁角色时，按 `(种子, 角色ID, 玩家ID)` 确定性替换为可用角色，主机与客户端结果一致 |
 | 局内屏蔽卡牌 | 开关控制：开启后被禁角色的卡牌不再进入卡池；关闭则只禁选角色，奖励池与跨角色效果回到原版 |
 | 跨角色取牌 | 万花筒、海玻璃、色彩哲学家不会拿到被禁角色的牌池或选项 |
 | 角色下限 | 界面与读档都会保证至少 4 名可用角色，避免「从其他角色池取牌」的效果取空 |
@@ -130,6 +134,10 @@ Scripts/Localization/    中/日/韩/英文案
 ContentBan adds a ban page to the character select screen. The host can ban characters and ancients: banned characters cannot be picked or rolled at random, and their cards no longer show up in shops, card rewards, events, or relic and potion effects; banned ancients no longer appear in their acts. In multiplayer only the host can edit the list; other players see it read-only.
 
 ## Changelog
+
+### v1.1.1 (2026-12-27)
+
+- Fix: when a random/rotating roll landed on a banned character, the replacement was chosen from character ID + player ID only, so the same player always ended on the same replacement character; it now hashes run seed + banned character + player ID, so different seeds can pick different allowed characters while both ends in multiplayer still agree.
 
 ### v1.1.0 (2026-12-19)
 
